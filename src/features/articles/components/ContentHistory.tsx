@@ -1,5 +1,6 @@
 import { Button } from '../../../shared/ui/Button'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { contentRevision, contentRevisions, restoreContentRevision } from '../api'
 import type { Article, ContentRevision, ContentRevisionSummary, Page } from '../types'
 import { errorMessage } from '../../../shared/lib/errors'
@@ -23,16 +24,25 @@ type Props = {
   onRestored: (article: Article) => void
   onBusy: (busy: boolean) => void
   onNotice: (message: string) => void
+  /** Render the trigger as an item of a surrounding menu; the dialog leaves the menu. */
+  menuItem?: boolean
 }
 
 export function ContentHistory(props: Props) {
   const [opened, setOpened] = useState(false)
   return (
     <>
-      <Button variant="secondary" disabled={props.disabled} onClick={() => setOpened(true)}>
+      <Button
+        variant={props.menuItem ? 'unstyled' : 'secondary'}
+        className={props.menuItem ? 'menu-item' : undefined}
+        role={props.menuItem ? 'menuitem' : undefined}
+        disabled={props.disabled}
+        onClick={() => setOpened(true)}
+      >
         历史版本
       </Button>
-      {opened && <HistoryDialog {...props} onClose={() => setOpened(false)} />}
+      {opened &&
+        createPortal(<HistoryDialog {...props} onClose={() => setOpened(false)} />, document.body)}
     </>
   )
 }
@@ -57,9 +67,13 @@ function HistoryDialog({
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
-    dialog.current?.showModal()
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const element = dialog.current
+    element?.showModal()
     return () => {
       active.current?.abort()
+      element?.close()
+      opener?.focus()
     }
   }, [])
   useEffect(() => {

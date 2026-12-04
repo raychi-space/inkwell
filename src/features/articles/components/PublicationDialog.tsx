@@ -10,11 +10,17 @@ export function PublicationDialog({
   article = true,
   taxonomyBusy = false,
   phase,
+  conflict,
+  onReload,
   error,
+  slugInvalid,
   pending,
   addressLocked,
+  confirmingDiscard = false,
   onChange,
   onClose,
+  onDiscard,
+  onKeepEditing,
   onRetry,
   onSubmit,
 }: {
@@ -22,12 +28,19 @@ export function PublicationDialog({
   article?: boolean
   taxonomyBusy?: boolean
   fields: Fields
+  conflict: boolean
+  onReload: () => void
   phase: string
   error: string
+  slugInvalid: boolean
   pending: boolean
   addressLocked: boolean
+  /** Session-local preview edits exist; closing needs an explicit discard. */
+  confirmingDiscard?: boolean
   onChange: (fields: Fields) => void
   onClose: () => void
+  onDiscard: () => void
+  onKeepEditing: () => void
   onRetry: () => void
   onSubmit: () => void
 }) {
@@ -35,6 +48,16 @@ export function PublicationDialog({
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
+  useEffect(() => {
+    if (phase === 'ready' && !confirmingDiscard && !conflict)
+      dialog.current
+        ?.querySelector<HTMLElement>(article ? '#publication-heading' : '#publication-slug')
+        ?.focus()
+  }, [phase, confirmingDiscard, conflict, article])
+  useEffect(() => {
+    if (slugInvalid && phase === 'ready')
+      dialog.current?.querySelector<HTMLInputElement>('#publication-slug')?.focus()
+  }, [phase, slugInvalid])
   return (
     <dialog
       className="publication-dialog"
@@ -42,7 +65,8 @@ export function PublicationDialog({
       aria-labelledby="publication-title"
       onCancel={(event) => {
         event.preventDefault()
-        if (!pending) onClose()
+        if (confirmingDiscard) onKeepEditing()
+        else if (!pending) onClose()
       }}
     >
       <form
@@ -61,7 +85,7 @@ export function PublicationDialog({
                 ? '正在提交发布…'
                 : '检查并编辑以下信息，确认后才会对外发布。'}
         </p>
-        <fieldset disabled={pending}>
+        <fieldset disabled={pending || confirmingDiscard}>
           {article && (
             <>
               <label htmlFor="publication-heading">
@@ -94,12 +118,16 @@ export function PublicationDialog({
               id="publication-slug"
               maxLength={120}
               pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              aria-invalid={slugInvalid || undefined}
+              aria-describedby={
+                slugInvalid ? 'publication-slug-hint publication-error' : 'publication-slug-hint'
+              }
               readOnly={addressLocked || !article}
               value={fields.slug}
               onChange={(e) => onChange({ ...fields, slug: e.target.value })}
             />
           </label>
-          <small>
+          <small id="publication-slug-hint">
             {!article
               ? '帖子地址自动随机生成，发布后保持不变。'
               : addressLocked
@@ -109,28 +137,45 @@ export function PublicationDialog({
           {children}
         </fieldset>
         {error && (
-          <p role="alert" className="notice">
+          <p role="alert" id="publication-error" className="notice">
             {error}
           </p>
         )}
-        <div className="actions">
-          <Button variant="secondary" type="button" disabled={pending} onClick={onClose}>
-            取消
-          </Button>
-          {phase === 'failed' && (
-            <Button variant="secondary" type="button" onClick={onRetry}>
-              重新生成
+        {confirmingDiscard ? (
+          <div className="actions discard-actions" role="group" aria-label="放弃预览修改">
+            <p>预览中的修改尚未发布。放弃后已保存的工作稿保持不变。</p>
+            <Button variant="secondary" type="button" autoFocus onClick={onKeepEditing}>
+              继续编辑
             </Button>
-          )}
-          <Button
-            variant="primary"
-            className="primary"
-            type="submit"
-            disabled={pending || taxonomyBusy || phase !== 'ready'}
-          >
-            确认发布
-          </Button>
-        </div>
+            <Button variant="danger" type="button" onClick={onDiscard}>
+              放弃修改
+            </Button>
+          </div>
+        ) : (
+          <div className="actions">
+            <Button variant="secondary" type="button" disabled={pending} onClick={onClose}>
+              取消
+            </Button>
+            {conflict && (
+              <Button type="button" onClick={onReload}>
+                载入最新工作稿
+              </Button>
+            )}
+            {(phase === 'failed' || phase === 'save-failed') && (
+              <Button variant="secondary" type="button" onClick={onRetry}>
+                {phase === 'save-failed' ? '重试保存' : '重新生成'}
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              className="primary"
+              type="submit"
+              disabled={pending || taxonomyBusy || conflict || phase !== 'ready'}
+            >
+              确认发布
+            </Button>
+          </div>
+        )}
       </form>
     </dialog>
   )

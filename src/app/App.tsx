@@ -1,6 +1,6 @@
 import { Textarea } from '../shared/ui/Textarea'
 import { Button } from '../shared/ui/Button'
-import { usePublicationFlow } from './usePublicationFlow'
+import { tagNameError, usePublicationFlow } from './usePublicationFlow'
 import { PublicationDialog } from '../features/articles/components/PublicationDialog'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { MDXEditorMethods } from '@mdxeditor/editor'
@@ -35,6 +35,7 @@ import { ContentHistory } from '../features/articles/components/ContentHistory'
 import { ReadingSettings } from '../features/reading'
 import { OverviewDashboard } from './OverviewDashboard'
 import { ThemePicker } from '../shared/ui/ThemePicker'
+import { MoreMenu } from '../shared/ui/MoreMenu'
 
 const AgentEditorFixture = lazy(() =>
   import('../features/articles/components/AgentEditorFixture').then((module) => ({
@@ -105,7 +106,6 @@ function Studio({
   const [category, setCategory] = useState('未分类')
   const [categoryNames, setCategoryNames] = useState<string[]>([])
   const [tagNames, setTagNames] = useState<string[]>([])
-  const [newTag, setNewTag] = useState('')
   const [coverUrl, setCoverUrl] = useState('')
   const [dirty, setDirty] = useState(false)
   const [managementDirty, setManagementDirty] = useState(false)
@@ -121,6 +121,8 @@ function Studio({
   const agentRef = useRef<EditorAgentAdapter>(null)
   const previewHost = useRef<HTMLDivElement>(null)
   const editorRef = useRef<MDXEditorMethods>(null)
+  const previewTrigger = useRef<HTMLButtonElement>(null)
+  const previewWasOpened = useRef(false)
   const [editorGeneration, setEditorGeneration] = useState(0)
   const [taxonomyBusy, setTaxonomyBusy] = useState(0)
   const nameWrites = useRef(new Map<string, Promise<string>>())
@@ -132,6 +134,7 @@ function Studio({
     if (markdown !== undefined) setTitle((value) => value || documentTitle(markdown))
   }, [])
   const markDirty = useCallback(() => {
+    setNotice('')
     setDirty(true)
     const markdown = editorRef.current?.getMarkdown()
     if (markdown !== undefined) setTitle(documentTitle(markdown))
@@ -140,14 +143,13 @@ function Studio({
     current,
     dirty,
     assistantId: selectedAssistantId,
-    saveDraft: save,
-    resolveTaxonomy: async () => {
+    saveDraft: () => save(true),
+    // Only the confirmed submit resolves names, so preview edits write nothing.
+    resolveTaxonomy: async (draft) => {
+      const pendingTag = draft.tagInput.trim() ? await resolveName('tag', draft.tagInput) : ''
       const resolvedCategory =
-        current?.type === 'ARTICLE' ? await resolveName('category', category) : null
-      const pendingTag = newTag.trim() ? await resolveName('tag', newTag) : ''
-      const resolvedTags = [...new Set([...selectedTags, ...(pendingTag ? [pendingTag] : [])])]
-      setSelectedTags(resolvedTags)
-      setNewTag('')
+        current?.type === 'ARTICLE' ? await resolveName('category', draft.category) : null
+      const resolvedTags = [...new Set([...draft.tags, ...(pendingTag ? [pendingTag] : [])])]
       return { category: resolvedCategory, tags: resolvedTags }
     },
     onStored: (article) => {
@@ -155,11 +157,17 @@ function Studio({
       setCurrent(article)
       setTitle(article.title)
       setSummary(article.summary)
+      setCategory(article.category ?? '未分类')
+      setSelectedTags(article.tags)
+    },
+    onReload: (article) => {
+      edit(article)
+      setEditorGeneration((value) => value + 1)
     },
     onPublished: (article) => {
       setCurrent(article)
       setView('content')
-      setNotice('已发布，访客现在可以阅读。')
+      setNotice(current?.publishedAt ? '更新已发布。' : '已发布，访客现在可以阅读。')
       void refreshTaxonomy()
     },
     onNotice: setNotice,
@@ -225,12 +233,31 @@ function Studio({
 
   useEffect(() => {
     const leave = (event: BeforeUnloadEvent) => {
-      if (dirty || managementDirty || managementBusy || pendingUploads > 0 || publication.pending)
+      if (
+        dirty ||
+        managementDirty ||
+        managementBusy ||
+        pendingUploads > 0 ||
+        publication.pending ||
+        publication.dirty
+      )
         event.preventDefault()
     }
     window.addEventListener('beforeunload', leave)
     return () => window.removeEventListener('beforeunload', leave)
-  }, [dirty, managementDirty, managementBusy, pendingUploads, publication.pending])
+  }, [
+    dirty,
+    managementDirty,
+    managementBusy,
+    pendingUploads,
+    publication.pending,
+    publication.dirty,
+  ])
+
+  useEffect(() => {
+    if (previewWasOpened.current && !publication.opened) previewTrigger.current?.focus()
+    previewWasOpened.current = publication.opened
+  }, [publication.opened])
 
   async function refreshTaxonomy() {
     try {
@@ -250,7 +277,6 @@ function Studio({
     setSelectedTags(article.tags)
     setCategory(article.category ?? '未分类')
     setCoverUrl(article.coverUrl ?? '')
-    setNewTag('')
     setDirty(false)
     setNotice('')
     setView('content')
@@ -295,8 +321,8 @@ function Studio({
     if (!name) return Promise.resolve(kind === 'category' ? '未分类' : '')
     // New tag names belong to the draft until the server publishes atomically.
     if (kind === 'tag') {
-      if (name.length > 40 || /[\u0000-\u001f\u007f-\u009f]/.test(name))
-        return Promise.reject(new Error('标签不能超过 40 个字符或包含控制字符。'))
+      const problem = tagNameError(name)
+      if (problem) return Promise.reject(new Error(problem))
       return Promise.resolve(name)
     }
     const existing = categoryNames.find((value) => value === name)
@@ -328,21 +354,7 @@ function Studio({
     return work
   }
 
-  async function commitName(kind: 'category' | 'tag', value: string) {
-    try {
-      const actual = await resolveName(kind, value)
-      if (kind === 'category') setCategory(actual)
-      else {
-        setSelectedTags((values) => [...new Set([...values, actual])])
-        setNewTag('')
-      }
-      setDirty(true)
-    } catch (error) {
-      setNotice(errorMessage(error))
-    }
-  }
-
-  async function save(): Promise<Article | null> {
+  async function save(reportFailure = false): Promise<Article | null> {
     if (!current) return null
     if (pendingUploads > 0) {
       setNotice('请等待图片上传完成。')
@@ -351,16 +363,14 @@ function Studio({
     const markdown =
       current.type === 'ARTICLE' ? (editorRef.current?.getMarkdown() ?? current.bodyMarkdown) : body
     if (current.type !== 'ARTICLE' && /!\[[^\]]*\]\s*\(|<\s*img\b/i.test(markdown)) {
-      setNotice('帖子和思考不支持图片，请删除图片引用后再保存。')
+      const message = '帖子和思考不支持图片，请删除图片引用后再保存。'
+      if (reportFailure) throw new Error(message)
+      setNotice(message)
       return null
     }
     saving.current = true
     setBusy(true)
     try {
-      const resolvedCategory =
-        current.type === 'ARTICLE' ? await resolveName('category', category) : null
-      const pendingTag = newTag.trim() ? await resolveName('tag', newTag) : ''
-      const resolvedTags = [...new Set([...selectedTags, ...(pendingTag ? [pendingTag] : [])])]
       const input = {
         version: current.version,
         title:
@@ -373,8 +383,9 @@ function Studio({
         slug: current.slug,
         summary: current.type === 'POST' ? '' : summary,
         bodyMarkdown: markdown,
-        tags: resolvedTags,
-        category: resolvedCategory,
+        // Taxonomy follows the stored article; new names are written only on confirmed publish.
+        tags: selectedTags,
+        category: current.type === 'ARTICLE' ? category : null,
         coverUrl: current.type === 'ARTICLE' ? coverUrl || null : null,
       }
       let saved: Article
@@ -400,11 +411,11 @@ function Studio({
       setSummary(saved.summary)
       setCategory(saved.category ?? '未分类')
       setSelectedTags(saved.tags)
-      setNewTag('')
       setDirty(false)
       setNotice('工作稿已保存，公开内容未改变。')
       return saved
     } catch (error) {
+      if (reportFailure) throw error
       setNotice(errorMessage(error))
       return null
     } finally {
@@ -592,75 +603,98 @@ function Studio({
                 </Button>
                 <p className="eyebrow">
                   {current.status === 'PUBLISHED' ? '已发布' : '草稿'} · {typeNames[current.type]}
-                  {dirty ? ' · 尚未保存' : ''}
                 </p>
               </div>
               <h1 title={title}>{current.type === 'ARTICLE' ? title || '写文章' : '写帖子'}</h1>
+              <ul className="editor-state" aria-label="草稿状态">
+                <li className={dirty ? 'state-unsaved' : 'state-saved'}>
+                  {saving.current ? '正在保存工作稿…' : dirty ? '尚未保存' : '工作稿已保存'}
+                </li>
+                <li>
+                  {current.status !== 'PUBLISHED'
+                    ? '尚未公开'
+                    : current.hasUnpublishedChanges
+                      ? '公开内容有未发布修改'
+                      : '公开内容已是最新'}
+                </li>
+              </ul>
+              {notice && !publication.opened && (
+                <p className="notice editor-notice" role="status">
+                  {notice}
+                </p>
+              )}
             </div>
             <div className="actions">
-              <MoveToTrash
-                article={current}
-                disabled={
-                  dirty ||
-                  busy ||
-                  publication.opened ||
-                  publication.pending ||
-                  taxonomyBusy > 0 ||
-                  pendingUploads > 0 ||
-                  agentLocked ||
-                  agentBusy
-                }
-                onBusy={setBusy}
-                onMoved={() => {
-                  setCurrent(null)
-                  setDirty(false)
-                  setView('trash')
-                  setNotice('已移到回收站，访客无法阅读。')
-                }}
-              />
-              <ContentHistory
-                article={current}
-                dirty={dirty}
-                disabled={
-                  busy ||
-                  publication.pending ||
-                  taxonomyBusy > 0 ||
-                  pendingUploads > 0 ||
-                  agentLocked ||
-                  agentBusy
-                }
-                onRestored={(article) => {
-                  edit(article)
-                  setEditorGeneration((value) => value + 1)
-                }}
-                onBusy={setBusy}
-                onNotice={setNotice}
-              />
-              <ExportContent
-                id={current.id}
-                version={current.version}
-                dirty={dirty}
-                disabled={
-                  busy ||
-                  publication.pending ||
-                  taxonomyBusy > 0 ||
-                  pendingUploads > 0 ||
-                  agentLocked ||
-                  agentBusy
-                }
-                onNotice={setNotice}
-              />
-              {current.type === 'ARTICLE' && (
-                <Button
-                  variant="secondary"
-                  aria-expanded={assistantOpen}
-                  aria-controls="writing-conversation"
-                  disabled={agentBusy || agentLocked}
-                  onClick={() => setAssistantOpen((v) => !v)}
-                >
-                  {assistantOpen ? '收起助手' : '写作助手'}
-                </Button>
-              )}
+              <MoreMenu>
+                {current.type === 'ARTICLE' && (
+                  <Button
+                    variant="unstyled"
+                    className="menu-item"
+                    role="menuitem"
+                    aria-expanded={assistantOpen}
+                    aria-controls="writing-conversation"
+                    disabled={agentBusy || agentLocked}
+                    onClick={() => setAssistantOpen((v) => !v)}
+                  >
+                    {assistantOpen ? '收起助手' : '写作助手'}
+                  </Button>
+                )}
+                <ContentHistory
+                  article={current}
+                  dirty={dirty}
+                  menuItem
+                  disabled={
+                    busy ||
+                    publication.pending ||
+                    taxonomyBusy > 0 ||
+                    pendingUploads > 0 ||
+                    agentLocked ||
+                    agentBusy
+                  }
+                  onRestored={(article) => {
+                    edit(article)
+                    setEditorGeneration((value) => value + 1)
+                  }}
+                  onBusy={setBusy}
+                  onNotice={setNotice}
+                />
+                <ExportContent
+                  id={current.id}
+                  version={current.version}
+                  dirty={dirty}
+                  menuItem
+                  disabled={
+                    busy ||
+                    publication.pending ||
+                    taxonomyBusy > 0 ||
+                    pendingUploads > 0 ||
+                    agentLocked ||
+                    agentBusy
+                  }
+                  onNotice={setNotice}
+                />
+                <MoveToTrash
+                  article={current}
+                  menuItem
+                  disabled={
+                    dirty ||
+                    busy ||
+                    publication.opened ||
+                    publication.pending ||
+                    taxonomyBusy > 0 ||
+                    pendingUploads > 0 ||
+                    agentLocked ||
+                    agentBusy
+                  }
+                  onBusy={setBusy}
+                  onMoved={() => {
+                    setCurrent(null)
+                    setDirty(false)
+                    setView('trash')
+                    setNotice('已移到回收站，访客无法阅读。')
+                  }}
+                />
+              </MoreMenu>
               <Button
                 variant="secondary"
                 onClick={() =>
@@ -676,9 +710,10 @@ function Studio({
                   agentBusy
                 }
               >
-                保存
+                保存工作稿
               </Button>
               <Button
+                ref={previewTrigger}
                 variant="primary"
                 className="primary"
                 onClick={() => void publish()}
@@ -692,7 +727,7 @@ function Studio({
                   agentBusy
                 }
               >
-                {current.status === 'PUBLISHED' ? '发布更新' : '发布'}
+                {current.publishedAt ? '预览发布更新' : '预览发布'}
               </Button>
               {current.status === 'PUBLISHED' && (
                 <Button
@@ -711,10 +746,16 @@ function Studio({
               fields={publication.fields}
               phase={publication.phase}
               error={publication.error}
+              slugInvalid={publication.slugInvalid}
+              conflict={publication.conflict}
+              onReload={publication.reload}
               pending={publication.pending}
               addressLocked={!!current.publishedAt}
+              confirmingDiscard={publication.confirmDiscard}
               onChange={publication.setFields}
-              onClose={publication.close}
+              onClose={publication.requestClose}
+              onDiscard={publication.discard}
+              onKeepEditing={publication.keepEditing}
               onRetry={() => void publication.prepare(true)}
               onSubmit={() => void publication.submit()}
               article={current.type === 'ARTICLE'}
@@ -722,26 +763,17 @@ function Studio({
             >
               <EditorTaxonomy
                 article={current.type === 'ARTICLE'}
-                category={category}
+                category={publication.taxonomy.category}
                 categoryNames={categoryNames}
-                tags={selectedTags}
+                tags={publication.taxonomy.tags}
                 tagNames={tagNames}
-                tagInput={newTag}
-                busy={busy || publication.pending || taxonomyBusy > 0 || agentLocked}
-                onCategory={(value) => {
-                  setCategory(value)
-                  setDirty(true)
-                }}
-                onCategoryCommit={(value) => commitName('category', value)}
-                onTagInput={(value) => {
-                  setNewTag(value)
-                  setDirty(true)
-                }}
-                onTagCommit={(value) => commitName('tag', value)}
-                onRemoveTag={(value) => {
-                  setSelectedTags((values) => values.filter((tag) => tag !== value))
-                  setDirty(true)
-                }}
+                tagInput={publication.taxonomy.tagInput}
+                busy={publication.pending || taxonomyBusy > 0 || agentLocked}
+                onCategory={publication.setCategory}
+                onCategoryCommit={publication.commitCategory}
+                onTagInput={publication.setTagInput}
+                onTagCommit={publication.commitTag}
+                onRemoveTag={publication.removeTag}
               />
             </PublicationDialog>
           )}
@@ -801,11 +833,6 @@ function Studio({
                   {pendingUploads > 0 && (
                     <p className="upload-state" role="status">
                       正在上传 {pendingUploads} 张图片…
-                    </p>
-                  )}
-                  {notice && (
-                    <p className="notice" role="status">
-                      {notice}
                     </p>
                   )}
                 </div>

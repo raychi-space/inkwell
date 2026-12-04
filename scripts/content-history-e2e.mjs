@@ -1,3 +1,4 @@
+import { editorMenuAction } from './editor-menu-action.mjs'
 /** Real revisions/restores against a disposable content DB and production studio. */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -57,8 +58,8 @@ try {
   await page.goto(studio)
   await page.getByRole('button', { name: '内容管理', exact: true }).click()
   await page.locator('.content-row').filter({ hasText: title }).click()
-  const button = page.getByRole('button', { name: '历史版本', exact: true })
-  await button.click()
+  const button = () => editorMenuAction(page, '历史版本')
+  await (await button()).click()
   const dialog = page.getByRole('dialog', { name: '历史版本' })
   await dialog.locator('.history-list button').first().waitFor()
   const revisionButton = () => dialog.locator('.history-list button').filter({ hasText: `v${original.articleVersion} · 保存` })
@@ -79,7 +80,7 @@ try {
   assert.deepEqual(await req('/api/v1/public/contents/ARTICLE/' + item.slug), publicBefore)
   assert.ok((await page.locator('[contenteditable="true"]').first().innerText()).includes('旧版本正文。'), 'restoring reloads the rich editor')
   assert.equal(await page.evaluate(() => window.historyProbe), undefined)
-  assert.equal(await page.getByRole('button', { name: '导出已保存内容', exact: true }).isDisabled(), false, 'restored editor stays clean')
+  assert.equal(await (await editorMenuAction(page, '导出已保存内容')).isDisabled(), false, 'restored editor stays clean')
   assert.equal((await owner.request.get(api + '/api/v1/admin/assets/' + image.id + '/content')).status(), 200)
   assert.equal((await anonymous.request.get(api + image.url)).status(), 200)
   // Actual concurrent restores share a stale version: only one may commit.
@@ -93,14 +94,14 @@ try {
   // Dirty editor cannot overwrite unsaved input from history.
   const editor = page.locator('[contenteditable="true"]').first()
   await editor.click(); await page.keyboard.press('End'); await page.keyboard.type(' 未保存')
-  await button.click()
+  await (await button()).click()
   await revisionButton().click()
   assert.equal(await dialog.getByRole('button', { name: '恢复到工作稿', exact: true }).isDisabled(), true)
   await dialog.getByRole('button', { name: '关闭历史' }).click()
   await page.reload()
   await page.getByRole('button', { name: '内容管理', exact: true }).click()
   await page.locator('.content-row').filter({ hasText: title }).click()
-  await button.click()
+  await (await button()).click()
   await revisionButton().click()
   let fresh = await req('/api/v1/admin/contents/' + item.id)
   fresh = await save(fresh, title, fresh.bodyMarkdown + '\n\n其他会话修改。', image.url)
@@ -113,7 +114,7 @@ try {
   // and all writes above used the real service; no production data is touched.
   await page.route('**/admin/contents/*/revisions?page=**', route => route.fulfill({ status: 503,
     json: { code: 'UNAVAILABLE', message: '历史暂时不可用。' } }))
-  await button.click()
+  await (await button()).click()
   await dialog.getByRole('alert').getByText('历史暂时不可用。', { exact: true }).waitFor()
   await page.unroute('**/admin/contents/*/revisions?page=**')
   await dialog.getByRole('button', { name: '重新加载' }).click()
