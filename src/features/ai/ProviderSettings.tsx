@@ -1,3 +1,4 @@
+import { Feedback } from '../../shared/ui/Feedback'
 import { Input } from '../../shared/ui/Input'
 import { Checkbox } from '../../shared/ui/Checkbox'
 import { Button } from '../../shared/ui/Button'
@@ -20,6 +21,11 @@ export function ProviderSettings() {
   const [key, setKey] = useState('')
   const [keyAction, setKeyAction] = useState('replace')
   const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState(true)
+  const [readError, setReadError] = useState('')
+  const [writeError, setWriteError] = useState('')
+  const [modelError, setModelError] = useState<{ index: number; message: string } | null>(null)
+  const modelEditor = useRef<HTMLDivElement>(null)
   const [notice, setNotice] = useState('')
   const [testModel, setTestModel] = useState('')
   const [newModel, setNewModel] = useState('')
@@ -27,12 +33,30 @@ export function ProviderSettings() {
   const [providerDirty, setProviderDirty] = useState(false)
   const providerSection = useRef<HTMLElement>(null)
   const { choose, dialog } = useConfigSwitch(busy)
+  const readGeneration = useRef(0)
   async function refresh() {
-    setProviders(await providers())
+    const call = ++readGeneration.current
+    setReadError('')
+    setReading(true)
+    try {
+      const list = await providers()
+      if (readGeneration.current === call) setProviders(list)
+    } catch (e) {
+      if (readGeneration.current === call) setReadError(errorMessage(e))
+    } finally {
+      if (readGeneration.current === call) setReading(false)
+    }
   }
   useEffect(() => {
-    void refresh().catch((e) => setNotice(errorMessage(e)))
+    void refresh()
+    return () => {
+      readGeneration.current++
+    }
   }, [])
+  function invalidModel(index: number, message: string) {
+    setModelError({ index, message })
+    modelEditor.current?.querySelector<HTMLInputElement>(`[data-model-index="${index}"]`)?.focus()
+  }
   function editProvider(value: Provider) {
     setProviderId(value.id)
     setP({
@@ -45,6 +69,8 @@ export function ProviderSettings() {
     setKeyAction('retain')
     setTestModel(value.models[0] ?? '')
     setNewModel('')
+    setWriteError('')
+    setModelError(null)
     setProviderOpen(true)
     setProviderDirty(false)
     setNotice('')
@@ -56,12 +82,15 @@ export function ProviderSettings() {
     setKeyAction('replace')
     setTestModel('')
     setNewModel('')
+    setWriteError('')
+    setModelError(null)
     setProviderOpen(true)
     setProviderDirty(false)
     setNotice('')
     providerSection.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
   function updateProvider(patch: Partial<typeof p>) {
+    if (patch.models) setModelError(null)
     setP((v) => ({ ...v, ...patch }))
     setProviderDirty(true)
   }
@@ -69,7 +98,7 @@ export function ProviderSettings() {
     const model = newModel.trim()
     if (!model) return
     if (p.models.includes(model)) {
-      setNotice('这个模型 ID 已经在列表中。')
+      invalidModel(-1, '这个模型 ID 已经在列表中。')
       return
     }
     updateProvider({ models: [...p.models, model] })
@@ -79,14 +108,17 @@ export function ProviderSettings() {
   async function submitProvider(event: FormEvent) {
     event.preventDefault()
     if (newModel.trim()) {
-      setNotice('请先添加输入的模型 ID，再保存服务商。')
+      invalidModel(-1, '请先添加输入的模型 ID，再保存服务商。')
       return
     }
     const models = p.models.map((v) => v.trim())
-    if (!models.length || models.some((v) => !v) || new Set(models).size !== models.length) {
-      setNotice('请填写至少一个模型 ID，模型 ID 不能为空或重复。')
+    const invalidIndex = models.findIndex((v, i) => !v || models.indexOf(v) !== i)
+    if (!models.length || invalidIndex >= 0) {
+      invalidModel(invalidIndex, '请填写至少一个模型 ID，模型 ID 不能为空或重复。')
       return
     }
+    setWriteError('')
+    setNotice('')
     setBusy(true)
     try {
       const saved = await saveProvider(providerId, {
@@ -100,21 +132,24 @@ export function ProviderSettings() {
       await refresh()
       setNotice('服务商已保存。')
     } catch (e) {
-      setNotice(errorMessage(e))
+      setWriteError(errorMessage(e))
     } finally {
       setBusy(false)
     }
   }
   async function test() {
     if (!providerId || providerDirty) return
+    setWriteError('')
+    setNotice('')
     setBusy(true)
     try {
       const result = await testProvider(providerId, testModel)
-      setNotice(
+      const showResult = result.connection.ok && result.tools.ok ? setNotice : setWriteError
+      showResult(
         `聊天连接：${result.connection.ok ? '通过' : '失败（' + result.connection.error + '）'}；工具调用：${result.tools.ok ? '通过' : '未通过（' + result.tools.error + '）'}。耗时 ${result.durationMs} ms。`,
       )
     } catch (e) {
-      setNotice(errorMessage(e))
+      setWriteError(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -144,10 +179,13 @@ export function ProviderSettings() {
             </Button>
           }
         />
-        {notice && (
-          <p className="notice provider-notice" role="status">
-            {notice}
-          </p>
+        {notice && <Feedback>{notice}</Feedback>}
+        {writeError && <Feedback tone="error">{writeError}</Feedback>}
+        {reading && <p role="status">正在读取服务商…</p>}
+        {readError && (
+          <Feedback tone="error" busy={busy || reading} onRetry={() => void refresh()}>
+            {readError}
+          </Feedback>
         )}
         <div className="entity-workspace">
           <div className="entity-list" aria-label="服务商列表">
@@ -178,7 +216,7 @@ export function ProviderSettings() {
                 <span className="sr-only">{v.enabled ? '已启用' : '已停用'}</span>
               </Button>
             ))}
-            {!allProviders.length && (
+            {!reading && !readError && !allProviders.length && (
               <p className="entity-list-empty">添加一个服务商，连接你的模型。</p>
             )}
           </div>
@@ -267,7 +305,7 @@ export function ProviderSettings() {
                         : '此连接尚未保存密钥。'}
                   </p>
                 )}
-                <div className="model-editor">
+                <div className="model-editor" ref={modelEditor}>
                   <div className="models-heading">
                     <h4>模型</h4>
                     <span>{p.models.length} 个</span>
@@ -276,6 +314,11 @@ export function ProviderSettings() {
                     <div className="model-row" key={index}>
                       <Input
                         aria-label={`模型 ID ${index + 1}`}
+                        data-model-index={index}
+                        aria-invalid={modelError?.index === index || undefined}
+                        aria-describedby={
+                          modelError?.index === index ? 'provider-model-error' : undefined
+                        }
                         required
                         value={model}
                         onChange={(e) =>
@@ -300,11 +343,19 @@ export function ProviderSettings() {
                   <div className="model-add">
                     <Input
                       aria-label="新模型 ID"
+                      data-model-index={-1}
+                      aria-invalid={modelError?.index === -1 || undefined}
+                      aria-describedby={
+                        modelError?.index === -1 ? 'provider-model-error' : undefined
+                      }
                       value={newModel}
                       placeholder="填写 API 模型 ID"
-                      onChange={(e) => setNewModel(e.target.value)}
+                      onChange={(e) => {
+                        setModelError(null)
+                        setNewModel(e.target.value)
+                      }}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                           e.preventDefault()
                           addModel()
                         }
@@ -321,6 +372,11 @@ export function ProviderSettings() {
                       添加模型
                     </Button>
                   </div>
+                  {modelError && (
+                    <p className="notice error" role="alert" id="provider-model-error">
+                      {modelError.message}
+                    </p>
+                  )}
                   <p className="field-hint">
                     填写服务商接受的准确模型 ID，保存后即可在助手中选择。
                   </p>

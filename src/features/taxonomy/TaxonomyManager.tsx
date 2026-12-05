@@ -1,3 +1,5 @@
+import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
+import { Feedback } from '../../shared/ui/Feedback'
 import { Card } from '../../shared/ui/Card'
 import { Input } from '../../shared/ui/Input'
 import { Button } from '../../shared/ui/Button'
@@ -33,11 +35,16 @@ export function TaxonomyManager(p: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const [nextName, setNextName] = useState('')
   const [notice, setNotice] = useState('')
+  const [deleteName, setDeleteName] = useState('')
+  const [listError, setListError] = useState('')
+  const [writeError, setWriteError] = useState('')
+  const [referenceError, setReferenceError] = useState('')
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [revision, setRevision] = useState(0)
   const [referenceName, setReferenceName] = useState('')
   const [references, setReferences] = useState<TaxonomyReference[] | null>(null)
+  const searchField = useRef<HTMLInputElement>(null)
   const referenceGeneration = useRef(0)
   const submitting = useRef(false)
   const alive = useRef(true)
@@ -60,12 +67,13 @@ export function TaxonomyManager(p: Props) {
   useEffect(() => {
     let active = true
     setLoading(true)
+    setListError('')
     void managementTaxonomy(p.kind)
       .then((v) => {
         if (active) setItems(v)
       })
       .catch((e) => {
-        if (active) setNotice(errorMessage(e))
+        if (active) setListError(errorMessage(e))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -78,6 +86,7 @@ export function TaxonomyManager(p: Props) {
     if (submitting.current) return
     submitting.current = true
     setBusy(true)
+    setWriteError('')
     setNotice('')
     try {
       await action()
@@ -93,7 +102,7 @@ export function TaxonomyManager(p: Props) {
         p.onChanged()
       }
     } catch (e) {
-      if (alive.current) setNotice(errorMessage(e))
+      if (alive.current) setWriteError(errorMessage(e))
     } finally {
       submitting.current = false
       if (alive.current) setBusy(false)
@@ -101,6 +110,7 @@ export function TaxonomyManager(p: Props) {
   }
   async function showReferences(value: string) {
     const generation = ++referenceGeneration.current
+    setReferenceError('')
     setReferenceName(value)
     setReferences(null)
     setNotice('')
@@ -108,7 +118,7 @@ export function TaxonomyManager(p: Props) {
       const rows = await taxonomyReferences(p.kind, value)
       if (referenceGeneration.current === generation) setReferences(rows)
     } catch (e) {
-      if (referenceGeneration.current === generation) setNotice(errorMessage(e))
+      if (referenceGeneration.current === generation) setReferenceError(errorMessage(e))
     }
   }
   const rows = items.filter((v) => v.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
@@ -147,12 +157,20 @@ export function TaxonomyManager(p: Props) {
           </form>
           <label>
             搜索{label}
-            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <Input
+              ref={searchField}
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
           </label>
-          {notice && (
-            <p role="status" className="notice">
-              {notice}
-            </p>
+          {notice && <Feedback>{notice}</Feedback>}
+          {writeError && <Feedback tone="error">{writeError}</Feedback>}
+          {listError && (
+            <Feedback tone="error" busy={busy || loading} onRetry={() => setRevision((v) => v + 1)}>
+              {listError}
+              {items.length > 0 && ' 正在显示上次读取的列表。'}
+            </Feedback>
           )}
           {loading && <p role="status">正在加载…</p>}
           <div className="reading-table-wrap">
@@ -173,6 +191,7 @@ export function TaxonomyManager(p: Props) {
                     <td>
                       {editing === v.name ? (
                         <Input
+                          autoFocus
                           aria-label="新名称"
                           maxLength={p.kind === 'categories' ? 80 : 40}
                           value={nextName}
@@ -234,10 +253,7 @@ export function TaxonomyManager(p: Props) {
                             <Button
                               variant="secondary"
                               disabled={busy || dirty || v.protectedName || v.referenceCount > 0}
-                              onClick={() => {
-                                if (window.confirm(`确定删除${label}“${v.name}”吗？`))
-                                  void mutate(() => deleteTaxonomy(p.kind, v.name))
-                              }}
+                              onClick={() => setDeleteName(v.name)}
                             >
                               删除
                             </Button>
@@ -250,7 +266,7 @@ export function TaxonomyManager(p: Props) {
               </tbody>
             </table>
           </div>
-          {!loading && !rows.length && <p>没有符合条件的{label}。</p>}
+          {!listError && !loading && !rows.length && <p>没有符合条件的{label}。</p>}
           <p className="settings-help">
             仅未被引用的项可更名或删除，“未分类”保留。各列按内容去重，同一篇内容可出现在多列。
           </p>
@@ -258,7 +274,11 @@ export function TaxonomyManager(p: Props) {
         {referenceName && (
           <Card aria-label="关联内容">
             <h2>“{referenceName}”的关联内容</h2>
-            {references === null ? (
+            {referenceError ? (
+              <Feedback tone="error" onRetry={() => void showReferences(referenceName)}>
+                {referenceError}
+              </Feedback>
+            ) : references === null ? (
               <p>正在查询…</p>
             ) : references.length ? (
               <ul className="taxonomy-references">
@@ -285,6 +305,23 @@ export function TaxonomyManager(p: Props) {
           </Card>
         )}
       </div>
+      {deleteName && (
+        <ConfirmDialog
+          title={`删除${label}`}
+          danger
+          confirmLabel="确认删除"
+          onCancel={() => setDeleteName('')}
+          onConfirm={() => {
+            setDeleteName('')
+            void mutate(async () => {
+              await deleteTaxonomy(p.kind, deleteName)
+              searchField.current?.focus()
+            })
+          }}
+        >
+          确定删除{label}“{deleteName}”吗？
+        </ConfirmDialog>
+      )}
     </main>
   )
 }

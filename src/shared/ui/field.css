@@ -1,0 +1,35 @@
+.studio-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.studio-field-label {
+  min-width: 0;
+}
+.studio-field-hint {
+  margin: 0;
+  color: var(--studio-muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.studio-field-error {
+  margin: 0;
+  color: var(--studio-danger);
+  font-size: 13px;
+  line-height: 1.5;
+}
+/* Settings social rows are a two-column grid; the error stays with its row. */
+.social-account-row .studio-field-error {
+  grid-column: 1 / -1;
+  margin-top: -8px;
+}
+@media (max-width: 600px) {
+  .social-account-row .studio-field-error {
+    margin-top: 0;
+  }
+}
+
+.settings-editor-fields {
+  min-inline-size: 0;
+  margin: 0;
+}

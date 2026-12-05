@@ -1,3 +1,5 @@
+import { Pagination } from '../../shared/ui/Pagination'
+import { Feedback } from '../../shared/ui/Feedback'
 import { Card } from '../../shared/ui/Card'
 import { Select } from '../../shared/ui/Select'
 import { Input } from '../../shared/ui/Input'
@@ -17,7 +19,7 @@ import {
   type AihotSourceDetail,
   type SourceDraft,
 } from './management-api'
-import { ReadingPager, readingTime, healthStatus } from './ManagementParts'
+import { readingTime, healthStatus } from './ManagementParts'
 
 type Draft = SourceDraft & { id?: string; version?: string; enabled: boolean }
 const blank = (): Draft => ({ name: '', feedUrl: '', intervalMinutes: 30, enabled: true })
@@ -41,6 +43,7 @@ export function ReadingSources({
   const [result, setResult] = useState<AihotSourcePage | null>(null),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
+    [readError, setReadError] = useState(''),
     [busy, setBusy] = useState(false)
   const [search, setSearch] = useSessionState('reading.sources.search', ''),
     [query, setQuery] = useSessionState('reading.sources.query', ''),
@@ -70,13 +73,13 @@ export function ReadingSources({
   useEffect(() => {
     const current = ++generation.current
     setBusy(true)
-    setError('')
+    setReadError('')
     void aihotSources({ q: query, enabled, health, page })
       .then((value) => {
         if (generation.current === current) setResult(value)
       })
       .catch((e) => {
-        if (generation.current === current) setError(errorMessage(e))
+        if (generation.current === current) setReadError(errorMessage(e))
       })
       .finally(() => {
         if (generation.current === current) setBusy(false)
@@ -149,8 +152,14 @@ export function ReadingSources({
   }
   return (
     <div className="reading-panel">
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {readError && (
+        <Feedback tone="error" onRetry={() => setRevision((v) => v + 1)} busy={busy}>
+          {readError}
+          {result && ' 正在显示上次查询的来源。'}
+        </Feedback>
+      )}
+      {error && <Feedback tone="error">{error}</Feedback>}
+      {notice && <Feedback>{notice}</Feedback>}
       <Card>
         <div className="reading-card-heading">
           <h2>RSS 来源</h2>
@@ -296,9 +305,9 @@ export function ReadingSources({
           </table>
         </div>
         {result && (
-          <ReadingPager
+          <Pagination
             {...result}
-            busy={busy}
+            busy={busy || Boolean(readError)}
             onPage={(value) => changeFilter(() => setPage(value))}
             label="来源分页"
           />

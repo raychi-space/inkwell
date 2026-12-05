@@ -1,3 +1,4 @@
+import { Feedback } from '../../shared/ui/Feedback'
 import { Textarea } from '../../shared/ui/Textarea'
 import { Input } from '../../shared/ui/Input'
 import { Checkbox } from '../../shared/ui/Checkbox'
@@ -42,6 +43,9 @@ export function AgentSettings({
   const [assistantId, setAssistantId] = useState<string | null>(null)
   const [a, setA] = useState(emptyAssistant)
   const [busy, setBusy] = useState(false)
+  const [reading, setReading] = useState(true)
+  const [readError, setReadError] = useState('')
+  const [writeError, setWriteError] = useState('')
   const [notice, setNotice] = useState('')
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [assistantDirty, setAssistantDirty] = useState(false)
@@ -56,13 +60,27 @@ export function AgentSettings({
     return () => onBusyChange?.(false)
   }, [busy, onBusyChange])
 
+  const readGeneration = useRef(0)
   async function refresh() {
-    const [ps, as] = await Promise.all([providers(), assistants()])
-    setProviders(ps)
-    setAssistants(as)
+    const call = ++readGeneration.current
+    setReading(true)
+    setReadError('')
+    try {
+      const [ps, as] = await Promise.all([providers(), assistants()])
+      if (readGeneration.current !== call) return
+      setProviders(ps)
+      setAssistants(as)
+    } catch (e) {
+      if (readGeneration.current === call) setReadError(errorMessage(e))
+    } finally {
+      if (readGeneration.current === call) setReading(false)
+    }
   }
   useEffect(() => {
-    void refresh().catch((e) => setNotice(errorMessage(e)))
+    void refresh()
+    return () => {
+      readGeneration.current++
+    }
   }, [])
   const { choose, dialog } = useConfigSwitch(busy)
   function editAssistant(value: Assistant) {
@@ -82,6 +100,7 @@ export function AgentSettings({
     })
     setAssistantOpen(true)
     setAssistantDirty(false)
+    setWriteError('')
     setNotice('')
   }
   function createAssistant() {
@@ -89,6 +108,7 @@ export function AgentSettings({
     setA({ ...emptyAssistant })
     setAssistantOpen(true)
     setAssistantDirty(false)
+    setWriteError('')
     setNotice('')
     assistantSection.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
   }
@@ -99,6 +119,8 @@ export function AgentSettings({
   async function submitAssistant(event: FormEvent) {
     event.preventDefault()
     setBusy(true)
+    setWriteError('')
+    setNotice('')
     try {
       const { maxOutputTokens, ...rest } = a
       const saved = await saveAssistant(assistantId, {
@@ -109,7 +131,7 @@ export function AgentSettings({
       await refresh()
       setNotice('助手已保存。')
     } catch (e) {
-      setNotice(errorMessage(e))
+      setWriteError(errorMessage(e))
     } finally {
       setBusy(false)
     }
@@ -124,11 +146,8 @@ export function AgentSettings({
         subtitle="为不同任务创建助手，配置各自的模型和工作方式。"
       />
       {navigation}
-      {notice && (
-        <p className="notice dashboard-notice" role="status">
-          {notice}
-        </p>
-      )}
+      {notice && <Feedback>{notice}</Feedback>}
+      {writeError && <Feedback tone="error">{writeError}</Feedback>}
       <div className="management-scroll agent-management-stack">
         <section
           className="dashboard-card entity-section"
@@ -151,6 +170,12 @@ export function AgentSettings({
               </Button>
             }
           />
+          {reading && <p role="status">正在读取助手配置…</p>}
+          {readError && (
+            <Feedback tone="error" busy={busy || reading} onRetry={() => void refresh()}>
+              {readError}
+            </Feedback>
+          )}
           <div className="entity-workspace">
             <div className="entity-list" aria-label="助手列表">
               {allAssistants.map((v) => (
@@ -176,7 +201,7 @@ export function AgentSettings({
                   <span className="sr-only">{v.enabled ? '已启用' : '已停用'}</span>
                 </Button>
               ))}
-              {!allAssistants.length && (
+              {!reading && !readError && !allAssistants.length && (
                 <p className="entity-list-empty">还没有助手，点击右上角创建。</p>
               )}
             </div>
@@ -245,7 +270,7 @@ export function AgentSettings({
                       ]}
                     />
                   </div>
-                  {!allProviders.length && (
+                  {!reading && !readError && !allProviders.length && (
                     <p className="settings-help">请先到网站管理最下方添加模型服务商。</p>
                   )}
                   <label>

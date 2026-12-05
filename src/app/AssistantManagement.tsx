@@ -1,3 +1,4 @@
+import { Feedback } from '../shared/ui/Feedback'
 import { Button } from '../shared/ui/Button'
 import { useEffect, useState } from 'react'
 import { AgentSettings } from '../features/ai/AgentSettings'
@@ -20,6 +21,7 @@ export function AssistantManagement(p: Props) {
   const [revision, setRevision] = useState(0)
   useEffect(() => {
     let active = true
+    setNotice('')
     void readingIntegration()
       .then((v) => {
         if (active) {
@@ -29,7 +31,7 @@ export function AssistantManagement(p: Props) {
       })
       .catch((e) => {
         if (active) {
-          setConfigured(false)
+          setConfigured(null)
           setNotice(errorMessage(e))
         }
       })
@@ -87,12 +89,16 @@ export function AssistantManagement(p: Props) {
       />
       {navigation}
       <div className="management-scroll reading-management">
-        {configured === null ? (
+        {notice ? (
+          <Feedback tone="error" onRetry={() => setRevision((v) => v + 1)}>
+            {notice}
+          </Feedback>
+        ) : configured === null ? (
           <p>正在加载拾阅配置…</p>
         ) : configured ? (
           <ReadingModels refresh={revision} onDirty={p.onDirtyChange} onBusy={p.onBusyChange} />
         ) : (
-          <p role="status">{notice || '拾阅模型管理尚未配置。'}</p>
+          <p role="status">拾阅模型管理尚未配置。</p>
         )}
       </div>
     </main>

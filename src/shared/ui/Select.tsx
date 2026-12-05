@@ -39,6 +39,7 @@ export function Select({
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
   const [opensUp, setOpensUp] = useState(false)
+  const prefix = useRef({ value: '', time: 0 })
   const rootRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -102,6 +103,7 @@ export function Select({
   }, [open, floating, options.length])
 
   function choose(index: number) {
+    prefix.current.value = ''
     const option = options[index]
     if (!option || option.disabled) return
     onChange(option.value)
@@ -128,10 +130,31 @@ export function Select({
     setOpen(true)
   }
 
+  function findOption(text: string) {
+    const now = performance.now()
+    const key = text.normalize('NFKC').toLocaleLowerCase()
+    const previous = now - prefix.current.time < 700 ? prefix.current.value : ''
+    const query = previous === key ? key : previous + key
+    prefix.current = { value: query, time: now }
+    const current = open ? activeIndex : selectedIndex
+    const offset = !previous || previous === key ? 1 : 0
+    for (let step = 0; step < options.length; step++) {
+      const index = (Math.max(current, 0) + offset + step) % options.length
+      const option = options[index]
+      if (option.disabled || !option.label.normalize('NFKC').toLocaleLowerCase().startsWith(query))
+        continue
+      if (open) setActiveIndex(index)
+      else onChange(option.value)
+      break
+    }
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'Escape') {
       if (open) {
         event.preventDefault()
+        event.stopPropagation()
         setOpen(false)
       }
       return
@@ -162,6 +185,9 @@ export function Select({
           (current + (event.key === 'ArrowDown' ? 1 : -1) + enabled.length) % enabled.length
         ]
       })
+    } else if (event.key.length === 1 && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault()
+      findOption(event.key)
     }
   }
 
@@ -211,12 +237,16 @@ export function Select({
         className={`select-trigger${open ? ' open' : ''}`}
         role="combobox"
         aria-labelledby={`${id}-label ${id}-button`}
-        aria-controls={`${id}-list`}
+        aria-controls={open ? `${id}-list` : undefined}
+        aria-describedby={hint ? `${id}-hint` : undefined}
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-activedescendant={open ? `${id}-option-${activeIndex}` : undefined}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
+        onCompositionEnd={(event) => {
+          if (event.data) findOption(event.data)
+        }}
       >
         <span className="select-value">
           {selected?.icon}
@@ -227,7 +257,11 @@ export function Select({
       {floating && menu
         ? createPortal(menu, buttonRef.current?.closest('dialog') ?? document.body)
         : menu}
-      {hint && <small className="select-hint">{hint}</small>}
+      {hint && (
+        <small id={`${id}-hint`} className="select-hint">
+          {hint}
+        </small>
+      )}
     </div>
   )
 }

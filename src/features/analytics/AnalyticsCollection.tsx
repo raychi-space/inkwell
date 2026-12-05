@@ -1,3 +1,4 @@
+import { Feedback } from '../../shared/ui/Feedback'
 import { Button } from '../../shared/ui/Button'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Power } from 'lucide-react'
@@ -82,21 +83,17 @@ export function AnalyticsCollection({ refresh = 0 }: { refresh?: number }) {
         </p>
       )}
       {error && (
-        <div>
-          <p role="alert">{error}</p>
-          <Button
-            variant="secondary"
-            type="button"
-            className="secondary-button"
-            disabled={busy}
-            onClick={() => {
-              invalidateReadCache()
-              void load()
-            }}
-          >
-            重新加载设置
-          </Button>
-        </div>
+        <Feedback
+          tone="error"
+          retryLabel="重新加载设置"
+          busy={busy}
+          onRetry={() => {
+            invalidateReadCache()
+            void load()
+          }}
+        >
+          {error}
+        </Feedback>
       )}
     </div>
   )

@@ -1,8 +1,9 @@
+import { Feedback } from '../../../shared/ui/Feedback'
 import { Textarea } from '../../../shared/ui/Textarea'
 import { Input } from '../../../shared/ui/Input'
 import { Checkbox } from '../../../shared/ui/Checkbox'
 import { Button } from '../../../shared/ui/Button'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
   siGithub,
   siX,
@@ -30,11 +31,28 @@ const socialPlatforms = [
   { id: 'mastodon', name: 'Mastodon', path: siMastodon.path },
 ] as const
 
+const socialHrefPattern = /^https?:\/\/[^\s]+$/i
+const socialHrefError = '请填写以 http:// 或 https:// 开头的完整链接。'
+
+/** Enabled platforms whose link is incomplete, in the order the page shows them. */
+function invalidSocialPlatforms(accounts: SocialAccount[]) {
+  return socialPlatforms
+    .filter(({ id }) => {
+      const account = accounts.find((item) => item.platform === id)
+      return Boolean(account?.enabled) && !socialHrefPattern.test(account?.href ?? '')
+    })
+    .map(({ id }) => id)
+}
+
 function SocialAccountsEditor({
   accounts,
+  invalid,
+  idPrefix,
   onChange,
 }: {
   accounts: SocialAccount[]
+  invalid: string[]
+  idPrefix: string
   onChange: (accounts: SocialAccount[]) => void
 }) {
   const update = (id: string, patch: Partial<SocialAccount>) =>
@@ -57,6 +75,8 @@ function SocialAccountsEditor({
       <div className="social-account-list">
         {socialPlatforms.map((platform) => {
           const account = accounts.find((item) => item.platform === platform.id)
+          const inputId = `${idPrefix}-${platform.id}`
+          const error = invalid.includes(platform.id) ? socialHrefError : undefined
           return (
             <div className="social-account-row" key={platform.id}>
               <label className="social-account-toggle">
@@ -70,13 +90,21 @@ function SocialAccountsEditor({
                 <span>{platform.name}</span>
               </label>
               <Input
+                id={inputId}
                 aria-label={`${platform.name} 链接`}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${inputId}-error` : undefined}
                 type="url"
                 maxLength={500}
                 placeholder="https://…"
                 value={account?.href ?? ''}
                 onChange={(event) => update(platform.id, { href: event.target.value })}
               />
+              {error && (
+                <p id={`${inputId}-error`} className="studio-field-error">
+                  {error}
+                </p>
+              )}
             </div>
           )
         })}
@@ -257,40 +285,55 @@ export function SettingsEditor({
   const [value, setValue] = useState<SiteSettings | null>(initialValue)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
+  const [readError, setReadError] = useState('')
+  const [writeError, setWriteError] = useState('')
+  const [attempted, setAttempted] = useState(false)
+  const [reload, setReload] = useState(0)
   const editRevision = useRef(0)
+  const socialIdPrefix = useId()
   useEffect(() => {
     let active = true
     const revision = editRevision.current
-    void getSettings()
+    setReadError('')
+    // A retry reads past the session cache; the first read still shares it.
+    void getSettings(reload > 0)
       .then((settings) => {
+        if (!active) return
         // Refresh the snapshot without overwriting edits made while it was loading.
-        if (active && editRevision.current === revision) {
+        if (revision === 0 && editRevision.current === 0) {
           setValue(settings)
           onLoaded(settings)
         }
       })
       .catch((error) => {
-        if (active) setNotice(errorMessage(error))
+        if (!active) return
+        setReadError(errorMessage(error))
       })
     return () => {
       active = false
     }
-  }, [onLoaded])
+  }, [onLoaded, reload])
   function change(next: SiteSettings) {
     editRevision.current++
     setValue(next)
   }
 
   async function save() {
-    if (!value) return
-    const invalidAccount = value.socialAccounts.find(
-      (account) => account.enabled && !/^https?:\/\/[^\s]+$/i.test(account.href),
+    if (busy || !value) return
+    setNotice('')
+    setWriteError('')
+    setAttempted(true)
+    const invalid = invalidSocialPlatforms(value.socialAccounts)
+    if (invalid.length) {
+      // Each invalid link already shows its own message; take the user to the first one.
+      document.getElementById(`${socialIdPrefix}-${invalid[0]}`)?.focus()
+      return
+    }
+    const otherInvalid = value.socialAccounts.find(
+      (account) => account.enabled && !socialHrefPattern.test(account.href),
     )
-    if (invalidAccount) {
-      const name =
-        socialPlatforms.find((platform) => platform.id === invalidAccount.platform)?.name ??
-        invalidAccount.platform
-      setNotice(`请先填写 ${name} 的完整 HTTP(S) 链接。`)
+    if (otherInvalid) {
+      setWriteError(`请先填写 ${otherInvalid.platform} 的完整 HTTP(S) 链接。`)
       return
     }
     setBusy(true)
@@ -299,9 +342,11 @@ export function SettingsEditor({
       editRevision.current++
       setValue(saved)
       onSaved(saved)
+      setReadError('')
+      setAttempted(false)
       setNotice('站点设置已保存，访客刷新后即可看到。')
     } catch (error) {
-      setNotice(errorMessage(error))
+      setWriteError(errorMessage(error))
     } finally {
       setBusy(false)
     }
@@ -324,28 +369,44 @@ export function SettingsEditor({
           </Button>
         }
       />
-      {notice && (
-        <p className="notice dashboard-notice" role="status">
-          {notice}
-        </p>
+      {notice && <Feedback className="dashboard-notice">{notice}</Feedback>}
+      {writeError && (
+        <Feedback className="dashboard-notice" tone="error">
+          {writeError}
+        </Feedback>
+      )}
+      {readError && (
+        <Feedback
+          className="dashboard-notice"
+          tone="error"
+          retryLabel="重新加载设置"
+          busy={busy}
+          onRetry={() => setReload((n) => n + 1)}
+        >
+          {readError}
+        </Feedback>
       )}
       <div className="management-scroll website-settings-stack">
         {!value ? (
-          <div className="dashboard-card settings-page settings-placeholder" aria-busy={!notice}>
-            <p role="status">
-              {notice ? '暂时无法读取网站设置，请稍后再试。' : '正在加载网站设置…'}
-            </p>
-            <div className="settings-placeholder-fields" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-              <span />
-              <span />
-              <span />
+          !readError && (
+            <div className="dashboard-card settings-page settings-placeholder" aria-busy="true">
+              <p role="status">正在加载网站设置…</p>
+              <div className="settings-placeholder-fields" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+                <span />
+                <span />
+                <span />
+              </div>
             </div>
-          </div>
+          )
         ) : (
-          <div className="dashboard-card settings-page">
+          <fieldset
+            disabled={busy}
+            className="dashboard-card settings-page settings-editor-fields"
+            aria-label="站点设置"
+          >
             <div className="fields">
               <label>
                 站名
@@ -401,6 +462,8 @@ export function SettingsEditor({
             />
             <SocialAccountsEditor
               accounts={value.socialAccounts}
+              invalid={attempted ? invalidSocialPlatforms(value.socialAccounts) : []}
+              idPrefix={socialIdPrefix}
               onChange={(socialAccounts) => change({ ...value, socialAccounts })}
             />
             <LinkEditor
@@ -408,7 +471,7 @@ export function SettingsEditor({
               links={value.accounts}
               onChange={(accounts) => change({ ...value, accounts })}
             />
-          </div>
+          </fieldset>
         )}
         {value && providers}
       </div>

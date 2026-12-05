@@ -1,4 +1,3 @@
-import { Button } from '../../shared/ui/Button'
 import { useState } from 'react'
 import type { ReadingDashboard } from './management-api'
 
@@ -20,47 +19,6 @@ export const healthStatus: Record<string, string> = {
   failing: '异常',
   paused: '暂停',
   unknown: '尚未检查',
-}
-
-export function ReadingPager({
-  page,
-  pageSize,
-  total,
-  busy,
-  onPage,
-  label,
-}: {
-  page: number
-  pageSize: number
-  total: number
-  busy: boolean
-  onPage: (page: number) => void
-  label: string
-}) {
-  const pages = Math.max(1, Math.ceil(total / pageSize))
-  return (
-    <nav className="reading-pagination" aria-label={label}>
-      <span>
-        共 {readingNumber(total)} 条 · {page} / {pages}
-      </span>
-      <Button
-        variant="secondary"
-        className="secondary-button"
-        disabled={busy || page <= 1}
-        onClick={() => onPage(page - 1)}
-      >
-        上一页
-      </Button>
-      <Button
-        variant="secondary"
-        className="secondary-button"
-        disabled={busy || page >= pages}
-        onClick={() => onPage(page + 1)}
-      >
-        下一页
-      </Button>
-    </nav>
-  )
 }
 
 export function ReadingTrend({ rows }: { rows: ReadingDashboard['trend'] }) {

@@ -1,16 +1,12 @@
+import { Pagination } from '../../shared/ui/Pagination'
+import { Feedback } from '../../shared/ui/Feedback'
 import { Card } from '../../shared/ui/Card'
 import { Select } from '../../shared/ui/Select'
 import { useSessionState } from '../../shared/lib/useSessionState'
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../../shared/lib/errors'
 import { readingDashboard, type ReadingDashboard as Report } from './management-api'
-import {
-  ReadingPager,
-  ReadingTrend,
-  readingNumber,
-  readingTime,
-  taskStatus,
-} from './ManagementParts'
+import { ReadingTrend, readingNumber, readingTime, taskStatus } from './ManagementParts'
 
 export function ReadingDashboard({ refresh }: { refresh: number }) {
   const [report, setReport] = useState<Report | null>(null),
@@ -19,6 +15,7 @@ export function ReadingDashboard({ refresh }: { refresh: number }) {
   const [status, setStatus] = useSessionState('reading.status', 'failed'),
     [kind, setKind] = useSessionState('reading.kind', 'all'),
     [page, setPage] = useSessionState('reading.tasks.page', 1)
+  const [retry, setRetry] = useState(0)
   const generation = useRef(0)
   useEffect(() => {
     const current = ++generation.current
@@ -40,10 +37,15 @@ export function ReadingDashboard({ refresh }: { refresh: number }) {
     return () => {
       generation.current++
     }
-  }, [refresh, status, kind, page])
+  }, [refresh, status, kind, page, retry])
   return (
     <div className="reading-panel">
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <Feedback tone="error" onRetry={() => setRetry((v) => v + 1)}>
+          {error}
+          {report && ' 正在显示上次查询的结果。'}
+        </Feedback>
+      )}
       {busy && (
         <p className="reading-loading" role="status">
           正在查询运行状态…
@@ -204,7 +206,12 @@ export function ReadingDashboard({ refresh }: { refresh: number }) {
                 </tbody>
               </table>
             </div>
-            <ReadingPager {...report.tasks} busy={busy} onPage={setPage} label="任务分页" />
+            <Pagination
+              {...report.tasks}
+              busy={busy || Boolean(error)}
+              onPage={setPage}
+              label="任务分页"
+            />
           </Card>
         </>
       )}

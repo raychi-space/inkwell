@@ -1,3 +1,5 @@
+import { Pagination } from '../../shared/ui/Pagination'
+import { Feedback } from '../../shared/ui/Feedback'
 import { Card } from '../../shared/ui/Card'
 import { Select } from '../../shared/ui/Select'
 import { Input } from '../../shared/ui/Input'
@@ -11,7 +13,7 @@ import {
   updateReadingBudget,
   type ReadingModels as Report,
 } from './management-api'
-import { ReadingPager, readingNumber, readingTime } from './ManagementParts'
+import { readingNumber, readingTime } from './ManagementParts'
 type BudgetDraft = { perMinute: number; perHour: number; perDay: number }
 export function ReadingModels({
   refresh,
@@ -25,11 +27,13 @@ export function ReadingModels({
   const [report, setReport] = useState<Report | null>(null),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
+    [readError, setReadError] = useState(''),
     [busy, setBusy] = useState(false)
   const [modelDrafts, setModelDrafts] = useState<Record<string, string>>({}),
     [budgetDrafts, setBudgetDrafts] = useState<Record<string, BudgetDraft>>({})
   const [filter, setFilter] = useSessionState('reading.models.filter', ''),
     [page, setPage] = useSessionState('reading.models.page', 1)
+  const [retry, setRetry] = useState(0)
   const generation = useRef(0),
     alive = useRef(true)
   const dirty = Object.keys(modelDrafts).length > 0 || Object.keys(budgetDrafts).length > 0
@@ -44,21 +48,21 @@ export function ReadingModels({
     return () => onDirty(false)
   }, [dirty, onDirty])
   useEffect(() => {
-    const current = ++generation.current
-    setBusy(true)
-    setError('')
     setModelDrafts({})
     setBudgetDrafts({})
+  }, [refresh])
+  useEffect(() => {
+    const current = ++generation.current
+    setBusy(true)
+    setReadError('')
     void readingModels()
       .then((value) => {
         if (generation.current === current) {
           setReport(value)
-          setModelDrafts({})
-          setBudgetDrafts({})
         }
       })
       .catch((e) => {
-        if (generation.current === current) setError(errorMessage(e))
+        if (generation.current === current) setReadError(errorMessage(e))
       })
       .finally(() => {
         if (generation.current === current) setBusy(false)
@@ -66,7 +70,7 @@ export function ReadingModels({
     return () => {
       generation.current++
     }
-  }, [refresh])
+  }, [refresh, retry])
   async function save(fn: () => Promise<Report>, done: () => void) {
     setBusy(true)
     setError('')
@@ -87,10 +91,17 @@ export function ReadingModels({
     }
   }
   const rows = report?.capabilities.filter((c) => !filter || c.key === filter) ?? []
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / 10)))
   return (
     <div className="reading-panel">
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {readError && (
+        <Feedback tone="error" busy={busy} onRetry={() => setRetry((v) => v + 1)}>
+          {readError}
+          {report && ' 正在显示上次读取的配置。'}
+        </Feedback>
+      )}
+      {error && <Feedback tone="error">{error}</Feedback>}
+      {notice && <Feedback>{notice}</Feedback>}
       {busy && <p role="status">正在查询或保存模型配置…</p>}
       {report && (
         <>
@@ -291,7 +302,7 @@ export function ReadingModels({
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.slice((page - 1) * 10, page * 10).map((c) => (
+                  {rows.slice((currentPage - 1) * 10, currentPage * 10).map((c) => (
                     <tr key={c.key}>
                       <td>{c.label}</td>
                       <td>{readingNumber(c.usage.calls)}</td>
@@ -315,8 +326,8 @@ export function ReadingModels({
                 </tbody>
               </table>
             </div>
-            <ReadingPager
-              page={page}
+            <Pagination
+              page={currentPage}
               pageSize={10}
               total={rows.length}
               busy={busy}
