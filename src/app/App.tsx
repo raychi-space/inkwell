@@ -751,7 +751,8 @@ function Studio({
               phase={publication.phase}
               error={publication.error}
               slugInvalid={publication.slugInvalid}
-              conflict={publication.conflict}
+              canLoadLatest={publication.canLoadLatest}
+              onRetryConflictRead={publication.retryConflictRead}
               onReload={publication.reload}
               pending={publication.pending}
               addressLocked={!!current.publishedAt}

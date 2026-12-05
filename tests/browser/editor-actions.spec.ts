@@ -181,8 +181,19 @@ test('a failed publication retries only the public snapshot and reloads conflict
   await title.fill('待核对的标题')
   let saves = 0
   let publishes = 0
+  let reads = 0
+  const mutations: string[] = []
   page.on('request', (req) => {
+    if (req.url().includes('/api/v1/admin/') && req.method() !== 'GET')
+      mutations.push(req.method() + ' ' + new URL(req.url()).pathname)
     if (req.method() === 'PUT' && req.url().endsWith('/contents/actions')) saves++
+  })
+  await page.route('**/contents/actions', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    reads++
+    if (reads === 1)
+      return route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message: '暂时不可用' } })
+    return route.fulfill({ json: article })
   })
   await page.route('**/contents/actions/publish', async (route) => {
     publishes++
@@ -201,12 +212,33 @@ test('a failed publication retries only the public snapshot and reloads conflict
   expect(saves).toBe(1)
   expect(publishes).toBe(1)
   await confirm.click()
-  await expect(page.getByRole('alert')).toContainText('工作稿已有新版本')
+  await expect(page.getByRole('alert')).toContainText('读取最新工作稿失败')
   await expect(title).toHaveValue('待核对的标题')
   await expect(confirm).toBeDisabled()
   expect(saves).toBe(1)
   expect(publishes).toBe(2)
-  await page.getByRole('button', { name: '载入最新工作稿' }).click()
+  expect(reads).toBe(1)
+  const originalMutations = [...mutations]
+  const retry = page.getByRole('button', { name: '重试读取最新工作稿' })
+  await expect(retry).toBeFocused()
+  await page
+    .getByRole('dialog')
+    .locator('form')
+    .evaluate((form: HTMLFormElement) => form.requestSubmit())
+  await page.getByRole('button', { name: '取消', exact: true }).click()
+  await preview.click()
+  await expect(confirm).toBeDisabled()
+  expect(reads).toBe(1)
+  await retry.click()
+  const load = page.getByRole('button', { name: '载入最新工作稿', exact: true })
+  await expect(load).toBeFocused()
+  await expect(confirm).toBeDisabled()
+  await expect(title).toHaveValue('待核对的标题')
+  expect(reads).toBe(2)
+  expect(mutations).toEqual(originalMutations)
+  await load.click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: '其他窗口保存的标题', exact: true })).toBeVisible()
+  expect(reads).toBe(2)
+  expect(mutations).toEqual(originalMutations)
 })

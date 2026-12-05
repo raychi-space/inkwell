@@ -4,13 +4,22 @@ import { Button } from '../../../shared/ui/Button'
 import { useEffect, useRef, type ReactNode } from 'react'
 
 type Fields = { title: string; summary: string; slug: string }
+const phaseMessages: Record<string, string> = {
+  saving: '正在保存工作稿…',
+  generating: '正在生成标题、摘要和地址别名，请稍候…',
+  publishing: '正在提交发布…',
+  'reading-conflict': '工作稿已有新版本，正在读取最新工作稿…',
+  conflict: '工作稿已有新版本。可先复制要保留的输入，再载入最新工作稿核对。',
+}
+
 export function PublicationDialog({
   fields,
   children,
   article = true,
   taxonomyBusy = false,
   phase,
-  conflict,
+  canLoadLatest,
+  onRetryConflictRead,
   onReload,
   error,
   slugInvalid,
@@ -28,7 +37,8 @@ export function PublicationDialog({
   article?: boolean
   taxonomyBusy?: boolean
   fields: Fields
-  conflict: boolean
+  canLoadLatest: boolean
+  onRetryConflictRead: () => void
   onReload: () => void
   phase: string
   error: string
@@ -45,15 +55,18 @@ export function PublicationDialog({
   onSubmit: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const conflictAction = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     dialog.current?.showModal()
   }, [])
   useEffect(() => {
-    if (phase === 'ready' && !confirmingDiscard && !conflict)
+    if (confirmingDiscard) return
+    if (phase === 'conflict') conflictAction.current?.focus()
+    if (phase === 'ready')
       dialog.current
         ?.querySelector<HTMLElement>(article ? '#publication-heading' : '#publication-slug')
         ?.focus()
-  }, [phase, confirmingDiscard, conflict, article])
+  }, [phase, confirmingDiscard, article])
   useEffect(() => {
     if (slugInvalid && phase === 'ready')
       dialog.current?.querySelector<HTMLInputElement>('#publication-slug')?.focus()
@@ -76,15 +89,7 @@ export function PublicationDialog({
         }}
       >
         <h2 id="publication-title">发布预览</h2>
-        <p role="status">
-          {phase === 'saving'
-            ? '正在保存工作稿…'
-            : phase === 'generating'
-              ? '正在生成标题、摘要和地址别名，请稍候…'
-              : phase === 'publishing'
-                ? '正在提交发布…'
-                : '检查并编辑以下信息，确认后才会对外发布。'}
-        </p>
+        <p role="status">{phaseMessages[phase] ?? '检查并编辑以下信息，确认后才会对外发布。'}</p>
         <fieldset disabled={pending || confirmingDiscard}>
           {article && (
             <>
@@ -156,9 +161,13 @@ export function PublicationDialog({
             <Button variant="secondary" type="button" disabled={pending} onClick={onClose}>
               取消
             </Button>
-            {conflict && (
-              <Button type="button" onClick={onReload}>
-                载入最新工作稿
+            {phase === 'conflict' && (
+              <Button
+                ref={conflictAction}
+                type="button"
+                onClick={canLoadLatest ? onReload : onRetryConflictRead}
+              >
+                {canLoadLatest ? '载入最新工作稿' : '重试读取最新工作稿'}
               </Button>
             )}
             {(phase === 'failed' || phase === 'save-failed') && (
@@ -170,7 +179,7 @@ export function PublicationDialog({
               variant="primary"
               className="primary"
               type="submit"
-              disabled={pending || taxonomyBusy || conflict || phase !== 'ready'}
+              disabled={pending || taxonomyBusy || phase !== 'ready'}
             >
               确认发布
             </Button>

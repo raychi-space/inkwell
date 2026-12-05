@@ -8,7 +8,15 @@ export type PublicationFields = { title: string; summary: string; slug: string }
 /** Preview-only taxonomy; nothing here reaches the server before the final submit. */
 export type PublicationTaxonomy = { category: string; tags: string[]; tagInput: string }
 type Snapshot = { fields: PublicationFields; taxonomy: PublicationTaxonomy }
-type Phase = 'saving' | 'generating' | 'ready' | 'failed' | 'save-failed' | 'publishing'
+type Phase =
+  | 'saving'
+  | 'generating'
+  | 'ready'
+  | 'failed'
+  | 'save-failed'
+  | 'publishing'
+  | 'reading-conflict'
+  | 'conflict'
 
 /** Same rule the server applies when a new tag name is published. */
 export function tagNameError(name: string): string | null {
@@ -62,10 +70,14 @@ export function usePublicationFlow({
   const active = useRef(false)
   const prepared = useRef<Article | null>(null)
   const savedDraft = useRef<Article | null>(null)
-  const [conflict, setConflict] = useState<Article | null>(null)
+  const [conflict, setConflict] = useState<{ id: string; latest?: Article } | null>(null)
   const controller = useRef<AbortController | null>(null)
   useEffect(() => () => controller.current?.abort(), [])
-  const pending = phase === 'saving' || phase === 'generating' || phase === 'publishing'
+  const pending =
+    phase === 'saving' ||
+    phase === 'generating' ||
+    phase === 'publishing' ||
+    phase === 'reading-conflict'
   // Preview edits live in this session only; the saved draft stays as prepared.
   const previewDirty = JSON.stringify({ fields, taxonomy }) !== JSON.stringify(baseline)
 
@@ -77,6 +89,12 @@ export function usePublicationFlow({
 
   async function prepare(preview: boolean) {
     if (active.current || !current) return
+    if (conflict?.id === current.id) {
+      // Closing the preview does not make the editor's old version current again.
+      apply(snapshotOf(current))
+      setOpened(true)
+      return
+    }
     active.current = true
     setError('')
     setConfirmDiscard(false)
@@ -177,6 +195,30 @@ export function usePublicationFlow({
     }
   }
 
+  async function readConflictingDraft(id: string) {
+    setConflict({ id })
+    setPhase('reading-conflict')
+    setError('')
+    try {
+      const latest = await getArticle(id)
+      setConflict({ id, latest })
+    } catch (cause) {
+      setError('读取最新工作稿失败。' + errorMessage(cause))
+    } finally {
+      setPhase('conflict')
+    }
+  }
+
+  async function retryConflictRead() {
+    if (active.current || !conflict || conflict.latest) return
+    active.current = true
+    try {
+      await readConflictingDraft(conflict.id)
+    } finally {
+      active.current = false
+    }
+  }
+
   async function submit() {
     const article = prepared.current
     if (active.current || phase !== 'ready' || conflict || !article) return
@@ -211,18 +253,12 @@ export function usePublicationFlow({
       setPhase('ready')
     } catch (cause) {
       if (cause instanceof ApiError && cause.code === 'ARTICLE_VERSION_CONFLICT') {
-        // Keep the form visible. Loading another editor's draft is an explicit action.
-        try {
-          setConflict(await getArticle(article.id))
-          setError('工作稿已有新版本。可先复制要保留的输入，再载入最新工作稿核对。')
-        } catch (readError) {
-          setError(errorMessage(readError))
-        }
+        await readConflictingDraft(article.id)
       } else {
         setSlugInvalid(cause instanceof ApiError && cause.code === 'SLUG_CONFLICT')
         setError(errorMessage(cause))
+        setPhase('ready')
       }
-      setPhase('ready')
     } finally {
       active.current = false
     }
@@ -265,13 +301,16 @@ export function usePublicationFlow({
     error,
     pending,
     dirty: opened && previewDirty,
-    conflict: Boolean(conflict),
+    canLoadLatest: Boolean(conflict?.latest),
+    retryConflictRead,
     reload: () => {
-      if (!conflict) return
+      if (!conflict?.latest) return
       prepared.current = null
       savedDraft.current = null
+      setConflict(null)
+      setPhase('ready')
       setOpened(false)
-      onReload(conflict)
+      onReload(conflict.latest)
     },
     confirmDiscard,
     slugInvalid,
