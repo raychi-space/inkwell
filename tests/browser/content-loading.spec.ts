@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 
 test('filter refresh retains content and statistics until success, discards stale responses and preserves rows on error', async ({ page }) => {
   let failQuery = true
+  let filteredOut = false
   let release: (() => void) | undefined
   const article = { id: 'original', title: '原来的内容', type: 'ARTICLE', status: 'PUBLISHED', bodyMarkdown: '原正文', tags: [], category: '未分类', updatedAt: '2026-10-04T00:00:00Z' }
   await page.route('**/api/v1/**', async route => {
@@ -20,7 +21,7 @@ test('filter refresh retains content and statistics until success, discards stal
         await route.fulfill({ status: 503, json: { message: '暂时无法加载', code: 'UNAVAILABLE' } }); return
       }
       if (type === 'POST') await new Promise<void>(resolve => { release = resolve })
-      body = { items: [{ ...article, id: type ?? 'original', title: type === 'POST' ? '较慢的帖子结果' : type === 'ARTICLE' ? '最新文章结果' : '原来的内容' }], total: 1, page: 1, pageSize: 50 }
+      body = filteredOut ? { items: [], total: 0, page: 1, pageSize: 50 } : { items: [{ ...article, id: type ?? 'original', title: type === 'POST' ? '较慢的帖子结果' : type === 'ARTICLE' ? '最新文章结果' : '原来的内容' }], total: 1, page: 1, pageSize: 50 }
     } else throw Error('Unexpected API ' + path)
     await route.fulfill({ json: body })
   })
@@ -54,6 +55,17 @@ test('filter refresh retains content and statistics until success, discards stal
   await row.click()
   await page.getByRole('button', { name: '← 返回内容管理', exact: true }).click()
   await expect(row).toBeFocused()
+  await row.click()
+  await expect(page.getByRole('button', { name: '← 返回内容管理' })).toBeVisible()
+  // Simulate a changed list on the next read, e.g. a draft published in another tab.
+  filteredOut = true
+  await page.evaluate(async () => {
+    const cache = await import(/* @vite-ignore */ '/src/shared/api/sessionCache.ts')
+    cache.invalidateReadCache()
+  })
+  await page.getByRole('button', { name: '← 返回内容管理' }).click()
+  await expect(page.getByText('没有符合条件的内容', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '0 篇文章' })).toBeFocused()
 })
 
 test('returning to a removed last page reloads the real last page once', async ({ page }) => {
