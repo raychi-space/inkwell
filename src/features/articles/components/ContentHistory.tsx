@@ -65,7 +65,7 @@ function HistoryDialog({
   const [loading, setLoading] = useState(false)
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ message: string; revisionId?: string } | null>(null)
   const [retry, setRetry] = useState(0)
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -82,7 +82,7 @@ function HistoryDialog({
     const controller = new AbortController()
     active.current = controller
     setLoading(true)
-    setError('')
+    setError(null)
     setSelected(null)
     setConfirming(false)
     void contentRevisions(article.id, page, controller.signal)
@@ -95,7 +95,7 @@ function HistoryDialog({
         } else setResult(value)
       })
       .catch((cause) => {
-        if (!controller.signal.aborted) setError(errorMessage(cause))
+        if (!controller.signal.aborted) setError({ message: errorMessage(cause) })
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -110,12 +110,12 @@ function HistoryDialog({
     setLoading(true)
     setSelected(null)
     setConfirming(false)
-    setError('')
+    setError(null)
     try {
       const value = await contentRevision(article.id, id, controller.signal)
       if (!controller.signal.aborted) setSelected(value)
     } catch (cause) {
-      if (!controller.signal.aborted) setError(errorMessage(cause))
+      if (!controller.signal.aborted) setError({ message: errorMessage(cause), revisionId: id })
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }
@@ -126,7 +126,7 @@ function HistoryDialog({
     active.current = controller
     setPending(true)
     onBusy(true)
-    setError('')
+    setError(null)
     try {
       const restored = await restoreContentRevision(
         article.id,
@@ -140,7 +140,7 @@ function HistoryDialog({
         onClose()
       }
     } catch (cause) {
-      if (!controller.signal.aborted) setError(errorMessage(cause))
+      if (!controller.signal.aborted) setError({ message: errorMessage(cause) })
     } finally {
       if (!controller.signal.aborted) setPending(false)
       onBusy(false)
@@ -162,14 +162,18 @@ function HistoryDialog({
       {loading && <p role="status">正在加载历史版本…</p>}
       {error && (
         <div role="alert">
-          <p>{error}</p>
+          <p>{error.message}</p>
           {result && result.page !== page && <p>仍显示第 {result.page} 页的历史版本。</p>}
           <Button
             variant="secondary"
             disabled={pending}
             onClick={() => {
-              invalidateReadCache()
-              setRetry((value) => value + 1)
+              if (error.revisionId) {
+                void choose(error.revisionId)
+              } else {
+                invalidateReadCache()
+                setRetry((value) => value + 1)
+              }
             }}
           >
             重新加载
@@ -182,7 +186,7 @@ function HistoryDialog({
             <Button
               variant="secondary"
               disabled={pending || loading}
-              aria-pressed={selected?.id === item.id}
+              aria-pressed={(selected?.id ?? error?.revisionId) === item.id}
               onClick={() => void choose(item.id)}
             >
               <strong>
