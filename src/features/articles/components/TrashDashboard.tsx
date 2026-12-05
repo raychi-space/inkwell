@@ -1,3 +1,4 @@
+import { Pagination } from '../../../shared/ui/Pagination'
 import { Button } from '../../../shared/ui/Button'
 import { useSessionState } from '../../../shared/lib/useSessionState'
 import { invalidateReadCache } from '../../../shared/api/sessionCache'
@@ -35,8 +36,11 @@ export function TrashDashboard({
     void listTrashedContent(page, controller.signal)
       .then((value) => {
         if (controller.signal.aborted) return
-        if (page > 1 && value.items.length === 0) setPage(page - 1)
-        else setResult(value)
+        const lastPage = Math.max(1, Math.ceil(value.total / value.pageSize))
+        if (page > lastPage && !value.items.length) {
+          invalidateReadCache()
+          setPage(lastPage)
+        } else setResult(value)
       })
       .catch((cause) => {
         if (!controller.signal.aborted) setError(errorMessage(cause))
@@ -46,10 +50,7 @@ export function TrashDashboard({
       })
     return () => controller.abort()
   }, [page, retry])
-  function close() {
-    setSelected(null)
-    setRetry((value) => value + 1)
-  }
+
   return (
     <main className="workspace studio-page dashboard-page">
       <PageHeader
@@ -92,9 +93,6 @@ export function TrashDashboard({
       )}
       {result && (
         <>
-          <p>
-            共 {result.total} 条 · 第 {result.page} 页
-          </p>
           {result.items.length === 0 && <p>回收站为空。</p>}
           <ul className="trash-list">
             {result.items.map((item) => (
@@ -128,22 +126,7 @@ export function TrashDashboard({
               </li>
             ))}
           </ul>
-          <div className="actions">
-            <Button
-              variant="secondary"
-              disabled={busy || page === 1}
-              onClick={() => setPage((value) => value - 1)}
-            >
-              上一页
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={busy || page * 20 >= result.total}
-              onClick={() => setPage((value) => value + 1)}
-            >
-              下一页
-            </Button>
-          </div>
+          <Pagination {...result} busy={busy || loading} onPage={setPage} label="回收站分页" />
         </>
       )}
       {selected && (
@@ -151,11 +134,12 @@ export function TrashDashboard({
           {...selected.item}
           kind={selected.kind}
           onBusy={onBusy}
-          onClose={close}
+          onClose={() => setSelected(null)}
           onComplete={(article) => {
             if (article) onRecovered(article)
             else {
-              close()
+              setSelected(null)
+              setRetry((value) => value + 1)
               onNotice('已永久删除该内容。')
             }
           }}

@@ -156,7 +156,7 @@ try {
   await page.locator('.trash-item').first().waitFor()
   assert.equal(await page.locator('.trash-item').count(), 20)
   await page.getByRole('button', { name: '下一页', exact: true }).click()
-  await page.getByText(/第 2 页/).waitFor()
+  await page.getByRole('navigation', { name: '回收站分页' }).getByText(/^2 \/ /).waitFor()
   assert.ok(await page.locator('.trash-item').count() >= 1)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'long ASCII titles wrap')
   await req('/api/v1/auth/logout', 'POST', {}, 204)

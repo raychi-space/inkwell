@@ -1,0 +1,26 @@
+.studio-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 12px;
+  color: var(--studio-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-pagination .page-range {
+  margin-inline-end: auto;
+}
+.studio-pagination .page-number {
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .studio-pagination {
+    gap: 4px 6px;
+    font-size: 12px;
+  }
+  .studio-pagination .studio-button {
+    min-height: 44px;
+    padding-inline: 7px;
+  }
+}

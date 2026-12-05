@@ -1,3 +1,4 @@
+import { Pagination } from '../../../shared/ui/Pagination'
 import { Button } from '../../../shared/ui/Button'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -157,6 +158,7 @@ function HistoryDialog({
       {error && (
         <div role="alert">
           <p>{error}</p>
+          {result && result.page !== page && <p>仍显示第 {result.page} 页的历史版本。</p>}
           <Button
             variant="secondary"
             disabled={pending}
@@ -192,26 +194,8 @@ function HistoryDialog({
       {result && result.total === 0 && !loading && (
         <p>还没有修订记录。下一次保存前会记录现有工作稿基线。</p>
       )}
-      {result && result.total > 20 && (
-        <div className="actions" aria-label="历史分页">
-          <Button
-            variant="secondary"
-            disabled={page === 1 || loading || pending}
-            onClick={() => setPage((value) => value - 1)}
-          >
-            上一页
-          </Button>
-          <span>
-            第{page}页 · 共{result.total}条
-          </span>
-          <Button
-            variant="secondary"
-            disabled={page * 20 >= result.total || loading || pending}
-            onClick={() => setPage((value) => value + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+      {result && result.total > result.pageSize && (
+        <Pagination {...result} busy={loading || pending} onPage={setPage} label="历史分页" />
       )}
       {selected && (
         <section aria-label="修订预览">
