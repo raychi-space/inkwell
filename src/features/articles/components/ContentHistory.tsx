@@ -87,7 +87,12 @@ function HistoryDialog({
     setConfirming(false)
     void contentRevisions(article.id, page, controller.signal)
       .then((value) => {
-        if (!controller.signal.aborted) setResult(value)
+        if (controller.signal.aborted) return
+        const lastPage = Math.max(1, Math.ceil(value.total / value.pageSize))
+        if (page > lastPage && !value.items.length) {
+          invalidateReadCache()
+          setPage(lastPage)
+        } else setResult(value)
       })
       .catch((cause) => {
         if (!controller.signal.aborted) setError(errorMessage(cause))
