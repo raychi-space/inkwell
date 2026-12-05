@@ -144,12 +144,12 @@ test('switching sections reuses reads, keeps filters/pages and explicit refresh 
   await go(page, '内容管理')
   await expect(page.getByText('first 的内容', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '下一页', exact: true }).click()
-  await expect(page.getByText('第 2 页', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '管理内容分页' }).getByText('2 / 3 页', { exact: true })).toBeVisible()
   const contentReads = () => reads.filter(path => path.startsWith('/api/v1/admin/contents?') && path.includes('pageSize=50')).length
   const before = contentReads()
   await go(page, '概览')
   await go(page, '内容管理')
-  await expect(page.getByText('第 2 页', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '管理内容分页' }).getByText('2 / 3 页', { exact: true })).toBeVisible()
   expect(contentReads()).toBe(before) // Returning to the unified list uses its cached page.
   await page.getByRole('button', { name: '刷新', exact: true }).click()
   await expect.poll(contentReads).toBe(before + 1)
@@ -184,14 +184,14 @@ test('cookie account changes discard cached data and navigation state', async ({
   const { reads, setUser } = await fixture(page)
   await go(page, '内容管理')
   await page.getByRole('button', { name: '下一页', exact: true }).click()
-  await expect(page.getByText('第 2 页', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '管理内容分页' }).getByText('2 / 3 页', { exact: true })).toBeVisible()
   const before = reads.filter(path => path.startsWith('/api/v1/admin/contents?')).length
   setUser('second')
   await go(page, '概览')
   await expect(page.getByRole('button', { name: 'second，账户菜单' })).toBeVisible()
   await go(page, '内容管理')
   await expect(page.getByText('second 的内容', { exact: true })).toBeVisible()
-  await expect(page.getByText('第 1 页', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '管理内容分页' }).getByText('1 / 3 页', { exact: true })).toBeVisible()
   expect(reads.filter(path => path.startsWith('/api/v1/admin/contents?')).length).toBeGreaterThan(before)
 })
 

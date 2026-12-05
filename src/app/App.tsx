@@ -114,6 +114,7 @@ function Studio({
   const transfers = useRef(0)
   const [busy, setBusy] = useState(false)
   const saving = useRef(false)
+  const [listOrigin, setListOrigin] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [assistantOpen, setAssistantOpen] = useState(true)
   const [agentLocked, setAgentLocked] = useState(false)
@@ -294,10 +295,12 @@ function Studio({
     return (!dirty && !managementDirty) || window.confirm('当前修改尚未保存，确定离开吗？')
   }
 
-  async function open(id: string) {
+  async function open(id: string, fromList = false) {
     if (!canLeave()) return
     try {
-      edit(await getArticle(id))
+      const article = await getArticle(id)
+      setListOrigin(fromList ? id : null)
+      edit(article)
     } catch (error) {
       setNotice(errorMessage(error))
     }
@@ -457,6 +460,7 @@ function Studio({
 
   async function showSection(section: 'overview' | 'content' | 'trash') {
     if (!(await checkSession()) || !canLeave()) return
+    if (section !== 'content' || current?.id !== listOrigin) setListOrigin(null)
     setCurrent(null)
     setDirty(false)
     setView(section)
@@ -879,7 +883,11 @@ function Studio({
           busy={busy}
           notice={notice}
           onCreate={(type) => void create(type)}
-          onOpen={(id) => void open(id)}
+          onOpen={(id) => void open(id, true)}
+          returnTo={listOrigin}
+          onReturnFocus={() => {
+            setListOrigin(null)
+          }}
         />
       )}
     </div>

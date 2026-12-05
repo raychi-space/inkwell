@@ -5,7 +5,9 @@ import { errorMessage } from '../../shared/lib/errors'
 import { invalidateReadCache } from '../../shared/api/sessionCache'
 
 export function useAdminContents(page: number, filters: AdminFilters) {
-  const [result, setResult] = useState<Page<Article> | null>(null)
+  const [snapshot, setSnapshot] = useState<{ result: Page<Article>; filters: AdminFilters } | null>(
+    null,
+  )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -16,7 +18,7 @@ export function useAdminContents(page: number, filters: AdminFilters) {
     setError('')
     void listArticles(page, { status, type, category, tag, sort })
       .then((value) => {
-        if (active) setResult(value)
+        if (active) setSnapshot({ result: value, filters: { status, type, category, tag, sort } })
       })
       .catch((reason) => {
         if (active) setError(errorMessage(reason))
@@ -29,7 +31,8 @@ export function useAdminContents(page: number, filters: AdminFilters) {
     }
   }, [page, status, type, category, tag, sort, revision])
   return {
-    result,
+    result: snapshot?.result ?? null,
+    applied: snapshot?.filters,
     loading,
     error,
     refresh: () => {

@@ -10,6 +10,8 @@ type Props = {
   notice: string
   onCreate: (type: Article['type']) => void
   onOpen: (id: string) => void
+  returnTo: string | null
+  onReturnFocus: () => void
   onTrash: () => void
   onChanged: () => void
   onDirtyChange: (value: boolean) => void
