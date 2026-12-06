@@ -3,17 +3,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 const sample = (name: string) =>
   JSON.parse(readFileSync(new URL('./fixtures/reading-' + name + '.json', import.meta.url), 'utf8'))
-async function fixture(page: Page, mode: 'aihot' | 'legacy' = 'aihot', missingModel = false, legacyRecovery = false) {
+async function fixture(page: Page, missingModel = false) {
   const sources = sample('sources'),
     models = sample('models'),
     dashboard = sample('dashboard')
   if (missingModel) Object.assign(models.capabilities[0], { currentKey: 'retired', currentLabel: '旧模型' })
-  let templateFailure = legacyRecovery
-  const legacySources = legacyRecovery ? [{
-    id: 'sample', name: '测试来源', description: '', enabled: true, position: 0,
-    listingUrl: 'https://example.org', siteUrl: 'https://example.org',
-    adapter: 'OPENAI_DEVELOPERS', articleCount: 0,
-  }] : []
   const writes: string[] = []
   let release: (() => void) | undefined
   let holdWrites = false
@@ -27,19 +21,10 @@ async function fixture(page: Page, mode: 'aihot' | 'legacy' = 'aihot', missingMo
     else if (path.endsWith('/auth/csrf')) body = { headerName: 'X-CSRF-TOKEN', token: 'test-only' }
     else if (path.endsWith('/settings')) body = { siteName: '测试站点' }
     else if (path.endsWith('/categories') || path.endsWith('/tags')) body = []
-    else if (path.endsWith('/ai/assistant-templates') && templateFailure) {
-      templateFailure = false
-      return route.fulfill({status: 503, json: {code: 'TEST', message: '暂时无法读取模板'}})
-    }
-    else if (path.endsWith('/reading/sources/sample') && method === 'DELETE') {
-      writes.push(path)
-      return route.fulfill({status: 204})
-    }
     else if (path.endsWith('/ai/assistants') || path.endsWith('/ai/providers') || path.endsWith('/ai/assistant-templates')) body = { items: [] }
     else if (path.endsWith('/contents')) body = { items: [], total: 0, page: 1, pageSize: 50 }
     else if (path.endsWith('/reading/integration'))
-      body = { mode, managementConfigured: mode === 'aihot' }
-    else if (path === '/api/v1/admin/reading') body = { settings: { version: 0, displayDays: 7, translationAssistantId: null }, sources: legacySources }
+      body = { mode: 'aihot', managementConfigured: true }
     else if (path.endsWith('/aihot/dashboard')) {
       const n = Number(url.searchParams.get('page') || 1)
       body = {
@@ -89,7 +74,7 @@ async function fixture(page: Page, mode: 'aihot' | 'legacy' = 'aihot', missingMo
   await page.goto('/')
   await waitForOverview(page)
   await page.getByRole('button', { name: '拾阅管理', exact: true }).click()
-  await expect(page.getByRole('heading', { name: mode === 'legacy' ? '展示与翻译' : '近 7 天采集与处理', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '近 7 天采集与处理', exact: true })).toBeVisible()
   return {
     writes,
     hold: () => {
@@ -123,6 +108,22 @@ test('refresh is read-only; task paging and configured model choices remain avai
   ])
   await page.keyboard.press('Escape')
   expect(f.writes).toEqual([])
+})
+
+test('a missing integration endpoint can be retried without opening the retired shelf', async ({ page }) => {
+  await fixture(page)
+  const endpoint = '**/api/v1/admin/reading/integration'
+  await page.route(endpoint, (route) =>
+    route.fulfill({ status: 404, json: { message: '拾阅状态暂不可用。' } }),
+  )
+  await page.getByRole('button', { name: '手动刷新', exact: true }).click()
+  const alert = page.getByRole('alert').filter({ hasText: '拾阅状态暂不可用。' })
+  await expect(alert).toBeVisible()
+  await expect(page.getByText('展示与翻译', { exact: true })).toHaveCount(0)
+  await page.unroute(endpoint)
+  await page.getByRole('button', { name: '重试', exact: true }).click()
+  await expect(alert).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '近 7 天采集与处理' })).toBeVisible()
 })
 
 test('unsaved sources survive cancelled navigation and mutations block filters and tab changes', async ({
@@ -217,18 +218,10 @@ for (const width of [1280, 390, 320])
   })
 
 
-test('legacy reading keeps its generic assistant configuration destination', async ({ page }) => {
-  await fixture(page, 'legacy')
-  await page.getByRole('button', { name: '打开助手管理', exact: true }).click()
-  await expect(page.getByRole('heading', { name: '助手管理', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: '写作助手', exact: true })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('button', { name: '新增助手', exact: true })).toBeVisible()
-  await expect(page.getByText('拾阅模型管理尚未配置。', { exact: true })).toHaveCount(0)
-})
 
 
 test('model selector skips unavailable choices with keyboard and closes without changing drafts', async ({ page }) => {
-  await fixture(page, 'aihot', true)
+  await fixture(page, true)
   await page.getByRole('button', { name: '配置拾阅模型', exact: true }).click()
   const model = page.getByRole('combobox', { name: /模型 / }).first()
   await model.focus()
@@ -248,26 +241,4 @@ test('model selector skips unavailable choices with keyboard and closes without 
   await page.keyboard.press('Enter')
   await expect(model).toContainText('fixture-default')
   await expect(model.locator('xpath=ancestor::tr').getByRole('button', { name: '保存模型' })).toBeEnabled()
-})
-
-test('legacy template retry retains source edits and removal requires confirmation', async ({ page }) => {
-  const { writes } = await fixture(page, 'legacy', false, true)
-  await expect(page.getByRole('alert')).toHaveText('暂时无法读取模板')
-  const source = page.getByRole('article').filter({has:page.getByRole('heading',{name:'测试来源'})})
-  const name = source.getByLabel('名称',{exact:true})
-  await name.fill('未保存的名称')
-  await page.getByRole('button',{name:'重试',exact:true}).click()
-  await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(name).toHaveValue('未保存的名称')
-  const remove = source.getByRole('button',{name:'删除',exact:true})
-  await remove.click()
-  const confirmation = page.getByRole('dialog',{name:'删除来源'})
-  await expect(confirmation.getByRole('button',{name:'取消'})).toBeFocused()
-  await page.keyboard.press('Escape')
-  await expect(remove).toBeFocused()
-  expect(writes).toHaveLength(0)
-  await remove.click()
-  await confirmation.getByRole('button',{name:'确认删除'}).click()
-  await expect(source).toHaveCount(0)
-  expect(writes).toEqual(['/api/v1/admin/reading/sources/sample'])
 })

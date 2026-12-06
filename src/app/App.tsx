@@ -587,7 +587,6 @@ function Studio({
         />
       ) : view === 'reading' ? (
         <ReadingSettings
-          onOpenAssistants={() => void showAssistants()}
           onOpenReadingModels={() => void showAssistants('reading')}
           onDirtyChange={setManagementDirty}
           onBusyChange={setManagementBusy}
