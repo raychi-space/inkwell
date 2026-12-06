@@ -1,14 +1,12 @@
 import { Button } from '../../shared/ui/Button'
 import { useSessionState } from '../../shared/lib/useSessionState'
 import { useCallback, useEffect, useState } from 'react'
-import { ApiError } from '../../shared/api/client'
 import { invalidateReadCache } from '../../shared/api/sessionCache'
 import { errorMessage } from '../../shared/lib/errors'
 import { Feedback } from '../../shared/ui/Feedback'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card, CardHead } from '../../shared/ui/Card'
 import { readingIntegration, type ReadingIntegration } from './api'
-import { LegacyReadingSettings } from './LegacyReadingSettings'
 import { ReadingDashboard } from './ReadingDashboard'
 import { ReadingSources } from './ReadingSources'
 
@@ -18,18 +16,15 @@ const time = (value: string | null) =>
     : '暂无'
 
 export function ReadingSettings({
-  onOpenAssistants,
   onOpenReadingModels,
   onDirtyChange,
   onBusyChange,
 }: {
-  onOpenAssistants: () => void
-  onOpenReadingModels?: () => void
+  onOpenReadingModels: () => void
   onDirtyChange?: (value: boolean) => void
   onBusyChange?: (value: boolean) => void
 }) {
   const [state, setState] = useState<ReadingIntegration | null>(null)
-  const [legacy, setLegacy] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false),
@@ -76,12 +71,10 @@ export function ReadingSettings({
       .then((value) => {
         if (!active) return
         setState(value)
-        setLegacy(value.mode === 'legacy')
       })
       .catch((value) => {
         if (!active) return
-        if (value instanceof ApiError && value.status === 404) setLegacy(true)
-        else setError(errorMessage(value))
+        setError(errorMessage(value))
       })
     return () => {
       active = false
@@ -96,17 +89,14 @@ export function ReadingSettings({
     try {
       const value = await readingIntegration()
       setState(value)
-      setLegacy(value.mode === 'legacy')
       setRevision((previous) => previous + 1)
     } catch (value) {
-      if (value instanceof ApiError && value.status === 404) setLegacy(true)
-      else setError(errorMessage(value))
+      setError(errorMessage(value))
     } finally {
       setBusy(false)
     }
   }
 
-  if (legacy) return <LegacyReadingSettings onOpenAssistants={onOpenAssistants} />
   return (
     <main className="workspace studio-page management-page">
       <PageHeader
@@ -118,7 +108,7 @@ export function ReadingSettings({
               variant="secondary"
               className="secondary-button"
               disabled={busy || pending}
-              onClick={onOpenReadingModels ?? onOpenAssistants}
+              onClick={onOpenReadingModels}
             >
               配置拾阅模型
             </Button>
