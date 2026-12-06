@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef, type FormEvent } from 'react'
+import { Feedback } from '../shared/ui/Feedback'
+import { useEffect, useLayoutEffect, useState, useRef, type FormEvent } from 'react'
 import { ChangePassword, changeUsername, saveNickname, type Session } from '../features/auth'
 import { getSettings, type SiteSettings } from '../features/settings'
 import { saveAvatar } from '../features/settings/api'
@@ -32,12 +33,16 @@ export function PersonalSettings(p: Props) {
   const [username, setUsername] = useState<string | null>(null)
   const [editingPassword, setEditingPassword] = useState(false)
   const [notice, setNotice] = useState('')
+  const [avatarError, setAvatarError] = useState('')
+  const [fileError, setFileError] = useState('')
+  const [nicknameError, setNicknameError] = useState('')
   const [avatarNotice, setAvatarNotice] = useState('')
   const [nicknameNotice, setNicknameNotice] = useState('')
   const [usernameNotice, setUsernameNotice] = useState('')
   const [busy, setBusy] = useState<'avatar' | 'nickname' | 'username' | 'refresh' | null>(null)
   const [passwordDirty, setPasswordDirty] = useState(false)
   const [passwordBusy, setPasswordBusy] = useState(false)
+  const returnFocus = useRef<string | null>(null)
   const submitting = useRef(false)
   const settingsGeneration = useRef(0)
   const nicknameDirty =
@@ -81,12 +86,21 @@ export function PersonalSettings(p: Props) {
     return () => p.onBusyChange(false)
   }, [pending, p.onBusyChange])
 
+  useLayoutEffect(() => {
+    if (!returnFocus.current || pending) return
+    document.getElementById(returnFocus.current)?.focus()
+    returnFocus.current = null
+  })
+
   function closeAvatar() {
+    setFileError('')
+    setAvatarError('')
     setEditingAvatar(false)
     setFile(null)
     setAvatarNotice('')
   }
   function closeNickname() {
+    setNicknameError('')
     setNicknameDraft(null)
     setNicknameNotice('')
   }
@@ -118,8 +132,8 @@ export function PersonalSettings(p: Props) {
     submitting.current = true
     setBusy(section)
     const setSectionNotice = {
-      avatar: setAvatarNotice,
-      nickname: setNicknameNotice,
+      avatar: setAvatarError,
+      nickname: setNicknameError,
       username: setUsernameNotice,
     }[section]
     setSectionNotice('')
@@ -129,11 +143,13 @@ export function PersonalSettings(p: Props) {
         const saved = await saveAvatar(file, settings.version)
         setSettings(saved)
         p.onSaved(saved)
+        returnFocus.current = 'personal-avatar-edit'
         closeAvatar()
         setAvatarNotice('头像已保存。')
       } else if (section === 'nickname' && nicknameDraft) {
         const saved = await saveNickname(nicknameDraft.value)
         p.onNicknameSaved(saved)
+        returnFocus.current = 'personal-nickname-edit'
         closeNickname()
         setNicknameNotice('昵称已保存。')
       } else if (section === 'username' && username !== null) {
@@ -183,9 +199,9 @@ export function PersonalSettings(p: Props) {
       />
       <div className="management-scroll personal-settings">
         {notice && (
-          <p role="status" className="notice">
+          <Feedback tone="error" busy={pending} onRetry={() => void refresh()}>
             {notice}
-          </p>
+          </Feedback>
         )}
         <form
           className="dashboard-card password-form"
@@ -196,6 +212,7 @@ export function PersonalSettings(p: Props) {
             <h2>头像</h2>
             {!editingAvatar && (
               <Button
+                id="personal-avatar-edit"
                 type="button"
                 disabled={pending}
                 onClick={() => {
@@ -224,17 +241,27 @@ export function PersonalSettings(p: Props) {
                 <label>
                   选择头像
                   <Input
+                    autoFocus
                     type="file"
+                    aria-describedby={
+                      fileError
+                        ? 'personal-avatar-hint personal-avatar-error'
+                        : 'personal-avatar-hint'
+                    }
+                    aria-invalid={!!fileError || undefined}
                     accept="image/png,image/jpeg"
                     onChange={(e) => {
                       const next = e.target.files?.[0]
                       setAvatarNotice('')
+                      setFile(null)
+                      setAvatarError('')
+                      setFileError('')
                       if (!next) return
                       if (
                         !['image/png', 'image/jpeg'].includes(next.type) ||
                         next.size > 5 * 1024 * 1024
                       ) {
-                        setAvatarNotice('请选择不超过 5 MiB 的 PNG 或 JPEG 图片。')
+                        setFileError('请选择不超过 5 MiB 的 PNG 或 JPEG 图片。')
                         e.target.value = ''
                         return
                       }
@@ -242,10 +269,24 @@ export function PersonalSettings(p: Props) {
                     }}
                   />
                 </label>
-                <p className="settings-help">PNG 或 JPEG，最大 5 MiB。</p>
+                <p className="settings-help" id="personal-avatar-hint">
+                  PNG 或 JPEG，最大 5 MiB。
+                </p>
+                {fileError && (
+                  <p id="personal-avatar-error" className="notice error" role="alert">
+                    {fileError}
+                  </p>
+                )}
               </fieldset>
               <div className="actions">
-                <Button type="button" disabled={pending} onClick={closeAvatar}>
+                <Button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    returnFocus.current = 'personal-avatar-edit'
+                    closeAvatar()
+                  }}
+                >
                   取消
                 </Button>
                 <Button
@@ -258,11 +299,8 @@ export function PersonalSettings(p: Props) {
               </div>
             </>
           )}
-          {avatarNotice && (
-            <p role="status" className="notice">
-              {avatarNotice}
-            </p>
-          )}
+          {avatarNotice && <Feedback>{avatarNotice}</Feedback>}
+          {avatarError && <Feedback tone="error">{avatarError}</Feedback>}
         </form>
         <form
           className="dashboard-card password-form"
@@ -273,6 +311,7 @@ export function PersonalSettings(p: Props) {
             <h2>昵称</h2>
             {!nicknameDraft && (
               <Button
+                id="personal-nickname-edit"
                 type="button"
                 disabled={pending}
                 onClick={() => {
@@ -290,6 +329,7 @@ export function PersonalSettings(p: Props) {
                 <label>
                   昵称
                   <Input
+                    autoFocus
                     autoComplete="off"
                     required
                     maxLength={100}
@@ -299,7 +339,14 @@ export function PersonalSettings(p: Props) {
                 </label>
               </fieldset>
               <div className="actions">
-                <Button type="button" disabled={pending} onClick={closeNickname}>
+                <Button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    returnFocus.current = 'personal-nickname-edit'
+                    closeNickname()
+                  }}
+                >
                   取消
                 </Button>
                 <Button
@@ -314,11 +361,8 @@ export function PersonalSettings(p: Props) {
           ) : (
             <p className="profile-nickname">{p.nickname}</p>
           )}
-          {nicknameNotice && (
-            <p role="status" className="notice">
-              {nicknameNotice}
-            </p>
-          )}
+          {nicknameNotice && <Feedback>{nicknameNotice}</Feedback>}
+          {nicknameError && <Feedback tone="error">{nicknameError}</Feedback>}
         </form>
         {editingPassword ? (
           <ChangePassword
@@ -331,13 +375,20 @@ export function PersonalSettings(p: Props) {
               window.confirm('修改密码将退出登录，其他未保存修改会丢失，确定继续吗？')
             }
             onComplete={() => p.onSessionEnd('密码已修改，请使用新密码重新登录。')}
-            onCancel={() => setEditingPassword(false)}
+            onCancel={() => {
+              returnFocus.current = 'personal-password-edit'
+              setEditingPassword(false)
+            }}
           />
         ) : (
           <section className="dashboard-card password-form" aria-label="密码设置">
             <div className="profile-setting-heading">
               <h2>密码</h2>
-              <Button disabled={pending} onClick={() => setEditingPassword(true)}>
+              <Button
+                id="personal-password-edit"
+                disabled={pending}
+                onClick={() => setEditingPassword(true)}
+              >
                 编辑密码
               </Button>
             </div>
@@ -345,7 +396,11 @@ export function PersonalSettings(p: Props) {
         )}
         {username === null ? (
           <div>
-            <Button disabled={pending} onClick={() => setUsername(p.username)}>
+            <Button
+              id="personal-username-edit"
+              disabled={pending}
+              onClick={() => setUsername(p.username)}
+            >
               修改登录用户名
             </Button>
           </div>
@@ -360,6 +415,7 @@ export function PersonalSettings(p: Props) {
               <label>
                 用户名
                 <Input
+                  autoFocus
                   autoComplete="username"
                   required
                   maxLength={100}
@@ -387,7 +443,14 @@ export function PersonalSettings(p: Props) {
               </p>
             )}
             <div className="actions">
-              <Button type="button" disabled={pending} onClick={closeUsername}>
+              <Button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  returnFocus.current = 'personal-username-edit'
+                  closeUsername()
+                }}
+              >
                 取消
               </Button>
               <Button variant="primary" type="submit" disabled={pending || !usernameDirty}>

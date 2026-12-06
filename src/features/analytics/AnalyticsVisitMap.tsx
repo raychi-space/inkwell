@@ -1,3 +1,4 @@
+import { Feedback } from '../../shared/ui/Feedback'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Button } from '../../shared/ui/Button'
 import type { AnalyticsMapPoint, AnalyticsMapReport } from './api'
@@ -217,12 +218,9 @@ export function AnalyticsVisitMap({
         )}
       </div>
       {unavailable ? (
-        <div className="analytics-map-message">
-          <p role="alert">访问地图暂时无法读取。</p>
-          <Button variant="secondary" disabled={loading} onClick={onRetry}>
-            重试地图
-          </Button>
-        </div>
+        <Feedback tone="error" busy={loading} onRetry={onRetry} retryLabel="重试地图">
+          访问地图暂时无法读取。
+        </Feedback>
       ) : (
         report && (
           <>

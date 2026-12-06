@@ -83,3 +83,12 @@
     appearance: auto;
   }
 }
+
+@media (max-width: 680px) {
+  .studio-page .studio-button:not(.studio-button-unstyled),
+  .login-screen .studio-button:not(.studio-button-unstyled),
+  .management-page .studio-select .select-trigger,
+  .analytics-page .studio-select .select-trigger {
+    min-height: 44px;
+  }
+}

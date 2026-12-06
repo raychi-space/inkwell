@@ -1,3 +1,4 @@
+import { editorMenuAction } from './editor-menu-action.mjs'
 /** Real revisions/restores against a disposable content DB and production studio. */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -57,13 +58,29 @@ try {
   await page.goto(studio)
   await page.getByRole('button', { name: '内容管理', exact: true }).click()
   await page.locator('.content-row').filter({ hasText: title }).click()
-  const button = page.getByRole('button', { name: '历史版本', exact: true })
-  await button.click()
+  const button = () => editorMenuAction(page, '历史版本')
+  await (await button()).click()
   const dialog = page.getByRole('dialog', { name: '历史版本' })
   await dialog.locator('.history-list button').first().waitFor()
   const revisionButton = () => dialog.locator('.history-list button').filter({ hasText: `v${original.articleVersion} · 保存` })
+  const detailPath = endpoint + '/' + original.id
+  const historyRequests = []
+  const recordHistoryRequest = request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith(endpoint)) historyRequests.push([request.method(), path])
+  }
+  page.on('request', recordHistoryRequest)
+  const detailRoute = '**' + detailPath
+  await page.route(detailRoute, route => route.fulfill({ status: 503,
+    json: { code: 'UNAVAILABLE', message: '所选修订暂时无法读取。' } }), { times: 1 })
   await revisionButton().click()
+  await dialog.getByRole('alert').getByText('所选修订暂时无法读取。', { exact: true }).waitFor()
+  assert.equal(await revisionButton().getAttribute('aria-pressed'), 'true')
+  assert.equal(await dialog.getByRole('button', { name: '恢复到工作稿', exact: true }).isDisabled(), true)
+  await dialog.getByRole('button', { name: '重新加载' }).click()
   assert.equal(await dialog.getByLabel('历史正文').textContent(), oldBody)
+  page.off('request', recordHistoryRequest)
+  assert.deepEqual(historyRequests, [['GET', detailPath], ['GET', detailPath]])
   assert.equal(await page.evaluate(() => window.historyProbe), undefined, 'history preview is escaped text')
   await dialog.getByRole('button', { name: '恢复到工作稿', exact: true }).click()
   await dialog.getByRole('button', { name: '取消恢复', exact: true }).click()
@@ -79,7 +96,7 @@ try {
   assert.deepEqual(await req('/api/v1/public/contents/ARTICLE/' + item.slug), publicBefore)
   assert.ok((await page.locator('[contenteditable="true"]').first().innerText()).includes('旧版本正文。'), 'restoring reloads the rich editor')
   assert.equal(await page.evaluate(() => window.historyProbe), undefined)
-  assert.equal(await page.getByRole('button', { name: '导出已保存内容', exact: true }).isDisabled(), false, 'restored editor stays clean')
+  assert.equal(await (await editorMenuAction(page, '导出已保存内容')).isDisabled(), false, 'restored editor stays clean')
   assert.equal((await owner.request.get(api + '/api/v1/admin/assets/' + image.id + '/content')).status(), 200)
   assert.equal((await anonymous.request.get(api + image.url)).status(), 200)
   // Actual concurrent restores share a stale version: only one may commit.
@@ -93,14 +110,14 @@ try {
   // Dirty editor cannot overwrite unsaved input from history.
   const editor = page.locator('[contenteditable="true"]').first()
   await editor.click(); await page.keyboard.press('End'); await page.keyboard.type(' 未保存')
-  await button.click()
+  await (await button()).click()
   await revisionButton().click()
   assert.equal(await dialog.getByRole('button', { name: '恢复到工作稿', exact: true }).isDisabled(), true)
   await dialog.getByRole('button', { name: '关闭历史' }).click()
   await page.reload()
   await page.getByRole('button', { name: '内容管理', exact: true }).click()
   await page.locator('.content-row').filter({ hasText: title }).click()
-  await button.click()
+  await (await button()).click()
   await revisionButton().click()
   let fresh = await req('/api/v1/admin/contents/' + item.id)
   fresh = await save(fresh, title, fresh.bodyMarkdown + '\n\n其他会话修改。', image.url)
@@ -108,16 +125,20 @@ try {
   await dialog.getByRole('button', { name: '确认恢复工作稿', exact: true }).click()
   await dialog.getByRole('alert').getByText('文章已被更新，请刷新后重试。', { exact: true }).waitFor()
   assert.equal((await req('/api/v1/admin/contents/' + item.id)).version, fresh.version)
-  await dialog.getByRole('button', { name: '关闭历史' }).click()
-  // Explicitly simulated list outage verifies retry/close while actual revisions
-  // and all writes above used the real service; no production data is touched.
+  // Reloading after a failed restore only reads the list. A list outage must likewise retry that list.
+  historyRequests.length = 0
+  page.on('request', recordHistoryRequest)
   await page.route('**/admin/contents/*/revisions?page=**', route => route.fulfill({ status: 503,
     json: { code: 'UNAVAILABLE', message: '历史暂时不可用。' } }))
-  await button.click()
+  await dialog.getByRole('button', { name: '重新加载' }).click()
   await dialog.getByRole('alert').getByText('历史暂时不可用。', { exact: true }).waitFor()
   await page.unroute('**/admin/contents/*/revisions?page=**')
   await dialog.getByRole('button', { name: '重新加载' }).click()
+  await dialog.getByRole('alert').waitFor({ state: 'detached' })
+  await dialog.getByRole('status').filter({ hasText: '正在加载历史版本' }).waitFor({ state: 'detached' })
   await revisionButton().waitFor()
+  page.off('request', recordHistoryRequest)
+  assert.deepEqual(historyRequests, [['GET', endpoint], ['GET', endpoint]])
   await dialog.getByRole('button', { name: '关闭历史' }).click()
   // Real POST history and pagination; no Markdown title or model required.
   let post = await create('POST')
@@ -128,7 +149,7 @@ try {
   assert.equal((await req(postEndpoint + '?page=2&pageSize=20')).items.length, 3)
   const restoredPost = await req(postEndpoint + '/' + postOriginal.id + '/restore', 'POST', { expectedVersion: post.version })
   assert.equal(restoredPost.bodyMarkdown, '旧帖子工作稿。')
-  console.log('PASS draft history: real metadata/private detail, preview/escaped text/cancel/confirm, rich editor reset without dirty state, published snapshot and images unchanged, actual concurrent CAS/409, dirty disabled, list failure retry, POST/pagination, 390px')
+  console.log('PASS draft history: real metadata/private detail, preview/escaped text/cancel/confirm, rich editor reset without dirty state, published snapshot and images unchanged, actual concurrent CAS/409, dirty disabled, preview and list failure retries, POST/pagination, 390px')
 } finally {
   for (const id of ids) {
     const current = await req('/api/v1/admin/contents/' + id).catch(() => null)

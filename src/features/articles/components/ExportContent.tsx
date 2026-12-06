@@ -9,12 +9,15 @@ export function ExportContent({
   dirty,
   disabled,
   onNotice,
+  menuItem = false,
 }: {
   id: string
   version: number
   dirty: boolean
   disabled: boolean
   onNotice: (message: string) => void
+  /** Render the trigger as an item of a surrounding menu. */
+  menuItem?: boolean
 }) {
   const [busy, setBusy] = useState(false)
   const active = useRef<AbortController | null>(null)
@@ -53,7 +56,9 @@ export function ExportContent({
   }
   return (
     <Button
-      variant="secondary"
+      variant={menuItem ? 'unstyled' : 'secondary'}
+      className={menuItem ? 'menu-item' : undefined}
+      role={menuItem ? 'menuitem' : undefined}
       disabled={disabled || dirty || busy}
       onClick={() => void download()}
       title={

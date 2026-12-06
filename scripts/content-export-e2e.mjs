@@ -1,3 +1,4 @@
+import { editorMenuAction } from './editor-menu-action.mjs'
 /** Real authenticated downloads; only disposable fixtures may be modified. */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -84,10 +85,10 @@ try {
   await page.goto(studio)
   await page.getByRole('button', { name: '内容管理', exact: true }).click()
   await page.locator('.content-row').filter({ hasText: title }).click()
-  const button = page.getByRole('button', { name: '导出已保存内容', exact: true })
-  await button.waitFor()
+  const button = () => editorMenuAction(page, '导出已保存内容')
+  await (await button()).waitFor()
   const downloaded = page.waitForEvent('download')
-  await button.click()
+  await (await button()).click()
   const download = await downloaded
   assert.equal(download.suggestedFilename(), `raychi-${article.id}-v${article.version}.zip`)
   const files = unpack(readFileSync(await download.path()))
@@ -103,8 +104,8 @@ try {
   // Unsaved editor input does not silently enter an archive or trigger a save.
   const editor = page.locator('[contenteditable="true"]').first()
   await editor.click(); await page.keyboard.press('End'); await page.keyboard.type(' 尚未保存')
-  assert.equal(await button.isDisabled(), true)
-  assert.ok((await button.getAttribute('title')).includes('先保存'))
+  assert.equal(await (await button()).isDisabled(), true)
+  assert.ok((await (await button()).getAttribute('title')).includes('先保存'))
   await page.reload()
   await page.getByRole('button', { name: '内容管理', exact: true }).click()
   await page.locator('.content-row').filter({ hasText: title }).click()
@@ -112,14 +113,14 @@ try {
   const changed = await req('/api/v1/admin/contents/' + article.id, 'PUT', { version: article.version,
     slug: article.slug, title, bodyMarkdown: article.bodyMarkdown + '\n\n其他会话的新保存。',
     tags: [], category: '未分类', coverUrl: image.url, publicationMetadata: true })
-  await button.click()
+  await (await button()).click()
   await page.getByText('内容已改变，请重新加载后导出。', { exact: true }).waitFor()
   assert.equal((await req('/api/v1/admin/contents/' + article.id)).version, changed.version)
   // Frontend failure feedback and leaving a pending request exercise real controls;
   // authentication, bytes, ZIP and conflict above use the actual server.
   await page.route('**/admin/contents/*/export?**', async route => route.fulfill({ status: 500,
     json: { code: 'CONTENT_EXPORT_FAILED', message: '无法生成完整导出包，请检查附件后重试。' } }))
-  await button.click()
+  await (await button()).click()
   await page.getByText('无法生成完整导出包，请检查附件后重试。', { exact: true }).waitFor()
   await page.unroute('**/admin/contents/*/export?**')
   let release, seen
@@ -132,7 +133,7 @@ try {
     await gate
     await route.fulfill({ status: 200, contentType: 'application/zip', body: readFileSync(await download.path()) }).catch(() => {})
   })
-  await button.click()
+  await (await button()).click()
   await intercepted
   await page.getByRole('button', { name: '← 返回内容管理', exact: true }).click()
   await page.locator('.content-row').filter({ hasText: title }).waitFor()
@@ -150,7 +151,7 @@ try {
   assert.equal(JSON.parse(postFiles.get('content.json')).published, null)
   // Logging out while the editor is open must use the shared session-expired flow.
   await req('/api/v1/auth/logout', 'POST', undefined, 204)
-  await button.click()
+  await (await button()).click()
   await page.getByRole('button', { name: '登录', exact: true }).waitFor()
   console.log('PASS content export: authenticated actual ZIP/image/SHA256, private draft + public snapshot, relative Markdown, unchanged version, POST/no-public export, unsaved disabled, actual version conflict/session expiry, failure feedback/navigation abort, 390px')
 } finally {

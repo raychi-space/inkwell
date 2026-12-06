@@ -1,5 +1,7 @@
+import { Pagination } from '../../../shared/ui/Pagination'
 import { Button } from '../../../shared/ui/Button'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { contentRevision, contentRevisions, restoreContentRevision } from '../api'
 import type { Article, ContentRevision, ContentRevisionSummary, Page } from '../types'
 import { errorMessage } from '../../../shared/lib/errors'
@@ -23,16 +25,25 @@ type Props = {
   onRestored: (article: Article) => void
   onBusy: (busy: boolean) => void
   onNotice: (message: string) => void
+  /** Render the trigger as an item of a surrounding menu; the dialog leaves the menu. */
+  menuItem?: boolean
 }
 
 export function ContentHistory(props: Props) {
   const [opened, setOpened] = useState(false)
   return (
     <>
-      <Button variant="secondary" disabled={props.disabled} onClick={() => setOpened(true)}>
+      <Button
+        variant={props.menuItem ? 'unstyled' : 'secondary'}
+        className={props.menuItem ? 'menu-item' : undefined}
+        role={props.menuItem ? 'menuitem' : undefined}
+        disabled={props.disabled}
+        onClick={() => setOpened(true)}
+      >
         历史版本
       </Button>
-      {opened && <HistoryDialog {...props} onClose={() => setOpened(false)} />}
+      {opened &&
+        createPortal(<HistoryDialog {...props} onClose={() => setOpened(false)} />, document.body)}
     </>
   )
 }
@@ -54,12 +65,16 @@ function HistoryDialog({
   const [loading, setLoading] = useState(false)
   const [pending, setPending] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ message: string; revisionId?: string } | null>(null)
   const [retry, setRetry] = useState(0)
   useEffect(() => {
-    dialog.current?.showModal()
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const element = dialog.current
+    element?.showModal()
     return () => {
       active.current?.abort()
+      element?.close()
+      opener?.focus()
     }
   }, [])
   useEffect(() => {
@@ -67,15 +82,20 @@ function HistoryDialog({
     const controller = new AbortController()
     active.current = controller
     setLoading(true)
-    setError('')
+    setError(null)
     setSelected(null)
     setConfirming(false)
     void contentRevisions(article.id, page, controller.signal)
       .then((value) => {
-        if (!controller.signal.aborted) setResult(value)
+        if (controller.signal.aborted) return
+        const lastPage = Math.max(1, Math.ceil(value.total / value.pageSize))
+        if (page > lastPage && !value.items.length) {
+          invalidateReadCache()
+          setPage(lastPage)
+        } else setResult(value)
       })
       .catch((cause) => {
-        if (!controller.signal.aborted) setError(errorMessage(cause))
+        if (!controller.signal.aborted) setError({ message: errorMessage(cause) })
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -90,12 +110,12 @@ function HistoryDialog({
     setLoading(true)
     setSelected(null)
     setConfirming(false)
-    setError('')
+    setError(null)
     try {
       const value = await contentRevision(article.id, id, controller.signal)
       if (!controller.signal.aborted) setSelected(value)
     } catch (cause) {
-      if (!controller.signal.aborted) setError(errorMessage(cause))
+      if (!controller.signal.aborted) setError({ message: errorMessage(cause), revisionId: id })
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }
@@ -106,7 +126,7 @@ function HistoryDialog({
     active.current = controller
     setPending(true)
     onBusy(true)
-    setError('')
+    setError(null)
     try {
       const restored = await restoreContentRevision(
         article.id,
@@ -120,7 +140,7 @@ function HistoryDialog({
         onClose()
       }
     } catch (cause) {
-      if (!controller.signal.aborted) setError(errorMessage(cause))
+      if (!controller.signal.aborted) setError({ message: errorMessage(cause) })
     } finally {
       if (!controller.signal.aborted) setPending(false)
       onBusy(false)
@@ -142,13 +162,18 @@ function HistoryDialog({
       {loading && <p role="status">正在加载历史版本…</p>}
       {error && (
         <div role="alert">
-          <p>{error}</p>
+          <p>{error.message}</p>
+          {result && result.page !== page && <p>仍显示第 {result.page} 页的历史版本。</p>}
           <Button
             variant="secondary"
             disabled={pending}
             onClick={() => {
-              invalidateReadCache()
-              setRetry((value) => value + 1)
+              if (error.revisionId) {
+                void choose(error.revisionId)
+              } else {
+                invalidateReadCache()
+                setRetry((value) => value + 1)
+              }
             }}
           >
             重新加载
@@ -161,7 +186,7 @@ function HistoryDialog({
             <Button
               variant="secondary"
               disabled={pending || loading}
-              aria-pressed={selected?.id === item.id}
+              aria-pressed={(selected?.id ?? error?.revisionId) === item.id}
               onClick={() => void choose(item.id)}
             >
               <strong>
@@ -178,26 +203,8 @@ function HistoryDialog({
       {result && result.total === 0 && !loading && (
         <p>还没有修订记录。下一次保存前会记录现有工作稿基线。</p>
       )}
-      {result && result.total > 20 && (
-        <div className="actions" aria-label="历史分页">
-          <Button
-            variant="secondary"
-            disabled={page === 1 || loading || pending}
-            onClick={() => setPage((value) => value - 1)}
-          >
-            上一页
-          </Button>
-          <span>
-            第{page}页 · 共{result.total}条
-          </span>
-          <Button
-            variant="secondary"
-            disabled={page * 20 >= result.total || loading || pending}
-            onClick={() => setPage((value) => value + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+      {result && result.total > result.pageSize && (
+        <Pagination {...result} busy={loading || pending} onPage={setPage} label="历史分页" />
       )}
       {selected && (
         <section aria-label="修订预览">

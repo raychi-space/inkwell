@@ -1,5 +1,6 @@
 import { Button } from '../../../shared/ui/Button'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { moveContentToTrash, purgeTrashedContent, recoverTrashedContent } from '../api'
 import type { Article } from '../types'
 import { errorMessage } from '../../../shared/lib/errors'
@@ -35,8 +36,14 @@ export function TrashActionDialog({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
-    dialog.current?.showModal()
-    return () => controller.current?.abort()
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const element = dialog.current
+    element?.showModal()
+    return () => {
+      controller.current?.abort()
+      element?.close()
+      opener?.focus()
+    }
   }, [])
   async function commit() {
     if (controller.current) return
@@ -103,34 +110,41 @@ export function MoveToTrash({
   disabled,
   onBusy,
   onMoved,
+  menuItem = false,
 }: {
   article: Article
   disabled: boolean
   onBusy: (busy: boolean) => void
   onMoved: () => void
+  /** Render the trigger as an item of a surrounding menu; the dialog leaves the menu. */
+  menuItem?: boolean
 }) {
   const [opened, setOpened] = useState(false)
   return (
     <>
       <Button
-        variant="secondary"
+        variant={menuItem ? 'unstyled' : 'secondary'}
+        className={menuItem ? 'menu-item' : undefined}
+        role={menuItem ? 'menuitem' : undefined}
         disabled={disabled}
         title={disabled ? '请先保存修改并等待当前操作完成' : undefined}
         onClick={() => setOpened(true)}
       >
         移到回收站
       </Button>
-      {opened && (
-        <TrashActionDialog
-          kind="move"
-          id={article.id}
-          version={article.version}
-          title={article.title || '帖子'}
-          onBusy={onBusy}
-          onClose={() => setOpened(false)}
-          onComplete={onMoved}
-        />
-      )}
+      {opened &&
+        createPortal(
+          <TrashActionDialog
+            kind="move"
+            id={article.id}
+            version={article.version}
+            title={article.title || '帖子'}
+            onBusy={onBusy}
+            onClose={() => setOpened(false)}
+            onComplete={onMoved}
+          />,
+          document.body,
+        )}
     </>
   )
 }

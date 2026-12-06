@@ -3,11 +3,17 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 const sample = (name: string) =>
   JSON.parse(readFileSync(new URL('./fixtures/reading-' + name + '.json', import.meta.url), 'utf8'))
-async function fixture(page: Page, mode: 'aihot' | 'legacy' = 'aihot', missingModel = false) {
+async function fixture(page: Page, mode: 'aihot' | 'legacy' = 'aihot', missingModel = false, legacyRecovery = false) {
   const sources = sample('sources'),
     models = sample('models'),
     dashboard = sample('dashboard')
   if (missingModel) Object.assign(models.capabilities[0], { currentKey: 'retired', currentLabel: '旧模型' })
+  let templateFailure = legacyRecovery
+  const legacySources = legacyRecovery ? [{
+    id: 'sample', name: '测试来源', description: '', enabled: true, position: 0,
+    listingUrl: 'https://example.org', siteUrl: 'https://example.org',
+    adapter: 'OPENAI_DEVELOPERS', articleCount: 0,
+  }] : []
   const writes: string[] = []
   let release: (() => void) | undefined
   let holdWrites = false
@@ -21,11 +27,19 @@ async function fixture(page: Page, mode: 'aihot' | 'legacy' = 'aihot', missingMo
     else if (path.endsWith('/auth/csrf')) body = { headerName: 'X-CSRF-TOKEN', token: 'test-only' }
     else if (path.endsWith('/settings')) body = { siteName: '测试站点' }
     else if (path.endsWith('/categories') || path.endsWith('/tags')) body = []
+    else if (path.endsWith('/ai/assistant-templates') && templateFailure) {
+      templateFailure = false
+      return route.fulfill({status: 503, json: {code: 'TEST', message: '暂时无法读取模板'}})
+    }
+    else if (path.endsWith('/reading/sources/sample') && method === 'DELETE') {
+      writes.push(path)
+      return route.fulfill({status: 204})
+    }
     else if (path.endsWith('/ai/assistants') || path.endsWith('/ai/providers') || path.endsWith('/ai/assistant-templates')) body = { items: [] }
     else if (path.endsWith('/contents')) body = { items: [], total: 0, page: 1, pageSize: 50 }
     else if (path.endsWith('/reading/integration'))
       body = { mode, managementConfigured: mode === 'aihot' }
-    else if (path === '/api/v1/admin/reading') body = { settings: { version: 0, displayDays: 7, translationAssistantId: null }, sources: [] }
+    else if (path === '/api/v1/admin/reading') body = { settings: { version: 0, displayDays: 7, translationAssistantId: null }, sources: legacySources }
     else if (path.endsWith('/aihot/dashboard')) {
       const n = Number(url.searchParams.get('page') || 1)
       body = {
@@ -234,4 +248,26 @@ test('model selector skips unavailable choices with keyboard and closes without 
   await page.keyboard.press('Enter')
   await expect(model).toContainText('fixture-default')
   await expect(model.locator('xpath=ancestor::tr').getByRole('button', { name: '保存模型' })).toBeEnabled()
+})
+
+test('legacy template retry retains source edits and removal requires confirmation', async ({ page }) => {
+  const { writes } = await fixture(page, 'legacy', false, true)
+  await expect(page.getByRole('alert')).toHaveText('暂时无法读取模板')
+  const source = page.getByRole('article').filter({has:page.getByRole('heading',{name:'测试来源'})})
+  const name = source.getByLabel('名称',{exact:true})
+  await name.fill('未保存的名称')
+  await page.getByRole('button',{name:'重试',exact:true}).click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(name).toHaveValue('未保存的名称')
+  const remove = source.getByRole('button',{name:'删除',exact:true})
+  await remove.click()
+  const confirmation = page.getByRole('dialog',{name:'删除来源'})
+  await expect(confirmation.getByRole('button',{name:'取消'})).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(remove).toBeFocused()
+  expect(writes).toHaveLength(0)
+  await remove.click()
+  await confirmation.getByRole('button',{name:'确认删除'}).click()
+  await expect(source).toHaveCount(0)
+  expect(writes).toEqual(['/api/v1/admin/reading/sources/sample'])
 })

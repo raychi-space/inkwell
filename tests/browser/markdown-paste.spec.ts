@@ -84,7 +84,7 @@ test('pasted Markdown replaces the selection, undoes once and survives saving an
   await page.keyboard.insertText('咖啡')
   await page.keyboard.press('Tab')
   await editor.locator(':scope > p').last().click()
-  await page.getByRole('button', { name: '保存', exact: true }).click()
+  await page.getByRole('button', { name: '保存工作稿', exact: true }).click()
   await expect.poll(() => article.bodyMarkdown).toMatch(/\| 咖啡 +\| 1 +\|/)
   expect(article.bodyMarkdown).toContain('## 粘贴来的标题\n\n**重点**')
   expect(article.bodyMarkdown).toMatch(/[*-] 第一项\n[*-] 第二项/)

@@ -1,8 +1,9 @@
 import { Button } from '../../../shared/ui/Button'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { changePassword } from '../api'
-import { passwordValidation } from '../passwordValidation'
+import { passwordValidationIssue, type PasswordIssue } from '../passwordValidation'
 import { errorMessage } from '../../../shared/lib/errors'
+import { Field } from '../../../shared/ui/Field'
 import { Input } from '../../../shared/ui/Input'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 
@@ -26,6 +27,7 @@ export function ChangePassword({
   const [newPasswordEdited, setNewPasswordEdited] = useState(false)
   const [confirmationEdited, setConfirmationEdited] = useState(false)
   const [notice, setNotice] = useState('')
+  const [issue, setIssue] = useState<PasswordIssue | null>(null)
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
 
@@ -38,24 +40,34 @@ export function ChangePassword({
     return () => onBusyChange?.(false)
   }, [busy, onBusyChange])
 
+  function clearIssue(field: PasswordIssue['field']) {
+    setIssue((current) => (current?.field === field ? null : current))
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (submitting.current || disabled) return
-    const data = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const data = new FormData(form)
     const currentPassword = String(data.get('currentPassword') ?? '')
     const newPassword = String(data.get('newPassword') ?? '')
     const confirmation = String(data.get('confirmation') ?? '')
     // Verification input, including autofill of the old password, is not a password change.
     setNewPasswordEdited(Boolean(newPassword))
     setConfirmationEdited(Boolean(confirmation))
-    const validation = passwordValidation(currentPassword, newPassword, confirmation)
+    const validation = passwordValidationIssue(currentPassword, newPassword, confirmation)
     if (validation) {
-      setNotice(validation)
+      // Field problems stay with their field; only server failures use the notice below.
+      setNotice('')
+      setIssue(validation)
+      const field = form.elements.namedItem(validation.field)
+      if (field instanceof HTMLElement) field.focus()
       return
     }
     if (beforeSubmit && !beforeSubmit()) return
     submitting.current = true
     setBusy(true)
+    setIssue(null)
     setNotice('')
     try {
       await changePassword(currentPassword, newPassword)
@@ -78,46 +90,65 @@ export function ChangePassword({
         {embedded && <h2>修改密码</h2>}
         <p className="settings-help">修改成功后，所有设备的登录都会失效，请使用新密码重新登录。</p>
         <fieldset disabled={busy || disabled}>
-          <label>
-            当前密码
-            <Input
-              type="password"
-              autoComplete="current-password"
-              required
-              maxLength={72}
-              name="currentPassword"
-            />
-          </label>
-          <label>
-            新密码
-            <Input
-              type="password"
-              autoComplete="new-password"
-              required
-              maxLength={72}
-              aria-describedby="password-rules"
-              name="newPassword"
-              onChange={({ currentTarget: input }) =>
-                setNewPasswordEdited(Boolean(input.value) && !input.matches(':autofill'))
-              }
-            />
-          </label>
-          <p id="password-rules" className="settings-help">
-            至少 12 个字符；最多 72 个 UTF-8 字节，中文等字符会占用多个字节。
-          </p>
-          <label>
-            确认新密码
-            <Input
-              type="password"
-              autoComplete="new-password"
-              required
-              maxLength={72}
-              name="confirmation"
-              onChange={({ currentTarget: input }) =>
-                setConfirmationEdited(Boolean(input.value) && !input.matches(':autofill'))
-              }
-            />
-          </label>
+          <Field
+            label="当前密码"
+            error={issue?.field === 'currentPassword' ? issue.message : undefined}
+            errorRole="alert"
+          >
+            {(control) => (
+              <Input
+                {...control}
+                autoFocus={embedded}
+                type="password"
+                autoComplete="current-password"
+                required
+                maxLength={72}
+                name="currentPassword"
+                onChange={() => clearIssue('currentPassword')}
+              />
+            )}
+          </Field>
+          <Field
+            label="新密码"
+            hint="至少 12 个字符；最多 72 个 UTF-8 字节，中文等字符会占用多个字节。"
+            error={issue?.field === 'newPassword' ? issue.message : undefined}
+            errorRole="alert"
+          >
+            {(control) => (
+              <Input
+                {...control}
+                type="password"
+                autoComplete="new-password"
+                required
+                maxLength={72}
+                name="newPassword"
+                onChange={({ currentTarget: input }) => {
+                  setNewPasswordEdited(Boolean(input.value) && !input.matches(':autofill'))
+                  clearIssue('newPassword')
+                }}
+              />
+            )}
+          </Field>
+          <Field
+            label="确认新密码"
+            error={issue?.field === 'confirmation' ? issue.message : undefined}
+            errorRole="alert"
+          >
+            {(control) => (
+              <Input
+                {...control}
+                type="password"
+                autoComplete="new-password"
+                required
+                maxLength={72}
+                name="confirmation"
+                onChange={({ currentTarget: input }) => {
+                  setConfirmationEdited(Boolean(input.value) && !input.matches(':autofill'))
+                  clearIssue('confirmation')
+                }}
+              />
+            )}
+          </Field>
         </fieldset>
         {notice && (
           <p role="alert" className="notice">

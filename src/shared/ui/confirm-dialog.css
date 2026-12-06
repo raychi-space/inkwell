@@ -1,0 +1,9 @@
+dialog.studio-confirm-dialog {
+  color: var(--studio-text);
+  max-width: calc(100vw - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+.studio-confirm-dialog::backdrop {
+  background: rgb(15 24 17 / 0.5);
+}

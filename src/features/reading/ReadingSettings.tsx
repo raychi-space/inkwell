@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../shared/api/client'
 import { invalidateReadCache } from '../../shared/api/sessionCache'
 import { errorMessage } from '../../shared/lib/errors'
+import { Feedback } from '../../shared/ui/Feedback'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card, CardHead } from '../../shared/ui/Card'
 import { readingIntegration, type ReadingIntegration } from './api'
@@ -98,7 +99,8 @@ export function ReadingSettings({
       setLegacy(value.mode === 'legacy')
       setRevision((previous) => previous + 1)
     } catch (value) {
-      setError(errorMessage(value))
+      if (value instanceof ApiError && value.status === 404) setLegacy(true)
+      else setError(errorMessage(value))
     } finally {
       setBusy(false)
     }
@@ -132,7 +134,11 @@ export function ReadingSettings({
         }
       />
       <div className="management-scroll reading-management">
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <Feedback tone="error" onRetry={() => void refresh()} busy={pending || busy}>
+            {error}
+          </Feedback>
+        )}
         <div className="reading-tabs" role="tablist" aria-label="拾阅管理页签">
           {tabs.map(([key, label], index) => (
             <Button
@@ -159,9 +165,11 @@ export function ReadingSettings({
         </div>
         <div id="reading-tabpanel" role="tabpanel" aria-labelledby={'reading-tab-' + tab}>
           {!state ? (
-            <p className="management-loading">
-              {error ? '暂时无法获取接入状态。' : '正在加载拾阅状态…'}
-            </p>
+            !error && (
+              <p className="management-loading" role="status">
+                正在加载拾阅状态…
+              </p>
+            )
           ) : state.managementConfigured ? (
             tab === 'dashboard' ? (
               <ReadingDashboard refresh={revision} />

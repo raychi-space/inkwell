@@ -1,3 +1,4 @@
+import { Feedback } from '../../shared/ui/Feedback'
 import { Card } from '../../shared/ui/Card'
 import { Input } from '../../shared/ui/Input'
 import { Button } from '../../shared/ui/Button'
@@ -42,6 +43,7 @@ export function AnalyticsDashboard() {
   const [filters, setFilters] = useSessionState('analytics.filters', initialFilters)
   const [applied, setApplied] = useSessionState('analytics.applied', initialFilters)
   const initialQuery = useRef(applied)
+  const requested = useRef(applied)
   const [overview, setOverview] = useState<AnalyticsOverview | null>(null)
   const [map, setMap] = useState<AnalyticsMapReport | null>(null)
   const [mapError, setMapError] = useState(false)
@@ -50,6 +52,7 @@ export function AnalyticsDashboard() {
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
   const load = useCallback(async (query: AnalyticsFilters) => {
+    requested.current = query
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -119,20 +122,17 @@ export function AnalyticsDashboard() {
         </div>
         {loading && <p role="status">正在读取统计…</p>}
         {error && (
-          <div className="dashboard-card analytics-error">
-            <p role="alert">{error}</p>
-            <Button
-              variant="secondary"
-              type="button"
-              className="secondary-button"
-              onClick={() => {
-                invalidateReadCache()
-                void load(filters)
-              }}
-            >
-              重试
-            </Button>
-          </div>
+          <Feedback
+            tone="error"
+            busy={loading}
+            onRetry={() => {
+              invalidateReadCache()
+              void load(requested.current)
+            }}
+          >
+            {error}
+            {overview && ' 正在显示上次查询的统计。'}
+          </Feedback>
         )}
         {overview && <AnalyticsCharts report={overview} />}
         {overview && (

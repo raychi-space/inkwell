@@ -481,29 +481,6 @@ a {
   color: var(--studio-muted);
   font-size: 13px;
 }
-.stats-card {
-  padding-bottom: 24px;
-}
-.stats-card .card-head {
-  padding-bottom: 17px;
-}
-.stat-feature {
-  display: grid;
-  gap: 2px;
-  margin: 0 24px;
-  padding: 17px 0 21px;
-  border-bottom: 1px solid var(--studio-surface);
-}
-.stat-feature strong {
-  font-family: Georgia, serif;
-  color: var(--studio-accent);
-  font-size: 37px;
-  line-height: 1.2;
-}
-.stat-feature span {
-  font-size: 11px;
-  color: var(--studio-muted);
-}
 .stats-list {
   margin: 0 24px;
 }
@@ -893,7 +870,6 @@ a {
   .editor-page {
     grid-template-columns: 1fr;
   }
-  .stats-card,
   .metadata-panel {
     max-width: none;
   }
@@ -1049,10 +1025,6 @@ a {
 }
 .content-row:last-child {
   border-bottom: 0;
-}
-.stats-card {
-  min-height: 0;
-  overflow-y: auto;
 }
 .dashboard-notice {
   flex: none;
@@ -1291,9 +1263,6 @@ a {
   .recent-card {
     height: min(620px, 65dvh);
     min-height: 360px;
-  }
-  .stats-card {
-    overflow: visible;
   }
   .editor-main {
     min-height: 470px;
@@ -2723,9 +2692,6 @@ a {
 .studio-page .content-title {
   font-size: 13px;
 }
-.studio-page .stat-feature strong {
-  font-size: 32px;
-}
 .management-page .fields label {
   gap: 6px;
 }
@@ -3460,16 +3426,6 @@ a {
   overscroll-behavior: contain;
 }
 
-.recent-title-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-.content-loading-slot {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-}
 .content-loading-icon {
   width: 16px;
   height: 16px;
@@ -4350,18 +4306,6 @@ a {
   padding: 7px 10px;
   white-space: nowrap;
 }
-.reading-pagination {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-  font-size: 12px;
-}
-.reading-pagination > span {
-  margin-right: auto;
-}
 .reading-source-form fieldset {
   border: 0;
   margin: 0;
@@ -4729,5 +4673,102 @@ a {
 @media (max-width: 680px) {
   .studio-input {
     font-size: 16px;
+  }
+}
+
+/* Draft state beside the title, and the secondary actions menu. */
+.editor-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 9px 0 0;
+  padding: 0;
+}
+.editor-state li {
+  border: 1px solid var(--studio-border);
+  border-radius: 100px;
+  padding: 3px 10px;
+  color: var(--studio-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.editor-state li.state-unsaved {
+  border-color: var(--studio-warning);
+}
+.editor-head .editor-notice {
+  margin: 9px 0 0;
+  max-width: 62ch;
+}
+.more-menu {
+  position: relative;
+}
+.more-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  display: grid;
+  gap: 2px;
+  min-width: 196px;
+  padding: 6px;
+  border: 1px solid var(--studio-border);
+  border-radius: 10px;
+  background: var(--studio-panel);
+  box-shadow: 0 12px 32px var(--studio-shadow);
+}
+.more-menu-panel[hidden] {
+  display: none;
+}
+.more-menu-panel .menu-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--studio-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.more-menu-panel .menu-item:hover:not(:disabled) {
+  background: var(--studio-surface);
+}
+.more-menu-panel .menu-item:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.publication-dialog .discard-actions {
+  align-items: center;
+  justify-content: flex-end;
+}
+.publication-dialog .discard-actions p {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--studio-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.editor-head .actions button:focus-visible,
+.publication-dialog :is(button, input, textarea):focus-visible {
+  outline: 2px solid var(--studio-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 680px) {
+  .more-menu-panel {
+    left: 0;
+    right: auto;
+  }
+  .editor-head .actions .studio-button,
+  .more-menu-panel .menu-item,
+  .publication-dialog .actions .studio-button,
+  .publication-dialog .discard-actions .studio-button {
+    min-height: 44px;
   }
 }
