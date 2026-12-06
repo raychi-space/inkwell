@@ -1,11 +1,17 @@
-import Markdown from 'react-markdown'
+import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'
 import { mathOptions } from './MathFormula'
 
 /** Also used for incomplete streaming replies; HTML is never executed. */
-export function MarkdownMessage({ content }: { content: string }) {
+export function MarkdownMessage({
+  content,
+  image,
+}: {
+  content: string
+  image?: Components['img']
+}) {
   return (
     <div className="message-markdown">
       <Markdown
@@ -18,7 +24,7 @@ export function MarkdownMessage({ content }: { content: string }) {
               {children}
             </a>
           ),
-          img: ({ alt }) => <span>{alt || '图片'}</span>,
+          img: image ?? (({ alt }) => <span>{alt || '图片'}</span>),
         }}
       >
         {content}

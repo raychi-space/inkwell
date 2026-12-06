@@ -9,7 +9,15 @@ async function fixture(page: Page, trashTotal = 40) {
     else if (path.endsWith('/auth/csrf')) body = { token: 'fixture', headerName: 'X-CSRF-TOKEN' }
     else if (path.endsWith('/settings')) body = { siteName: '测试站点' }
     else if (path.endsWith('/categories') || path.endsWith('/tags')) body = []
-    else if (path.endsWith('/trash')) body = { total: trashTotal, page: 1, pageSize: 20, items: Array.from({ length: Math.min(trashTotal, 20) }, (_, i) => ({ id: 'trash-' + i, type: 'ARTICLE', title: '回收站内容 ' + (i + 1), trashedAt: '2026-11-07T00:00:00Z', version: 1 })) }
+    else if (path.endsWith('/trash')) {
+      const currentPage = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
+      const offset = (currentPage - 1) * 20
+      const items = Array.from({ length: Math.min(20, Math.max(0, trashTotal - offset)) }, (_, i) => ({
+        id: 'trash-' + (offset + i), type: 'ARTICLE', title: '回收站内容 ' + (offset + i + 1),
+        trashedAt: '2026-11-07T00:00:00Z', version: 1,
+      }))
+      body = { total: trashTotal, page: currentPage, pageSize: 20, items }
+    }
     else if (path.endsWith('/contents')) body = { items: [], total: 0, page: 1, pageSize: 50 }
     else throw Error('Unexpected layout fixture API: ' + path)
     await route.fulfill({ json: body })
@@ -72,4 +80,46 @@ test('a single trash row shows both actions and restores keyboard focus on cance
   await expect(page.getByRole('dialog')).toHaveAccessibleDescription(/回收站内容 1/)
   await page.keyboard.press('Escape')
   await expect(purge).toBeFocused()
+})
+
+test('preview closes back to the same title, scroll offset and page after a read retry', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 })
+  await fixture(page)
+  let unavailable = true
+  let reads = 0
+  await page.route('**/api/v1/admin/trash/trash-34', async route => {
+    expect(route.request().method()).toBe('GET')
+    reads++
+    if (unavailable) {
+      await route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message: '读取失败。' } })
+    } else {
+      await route.fulfill({ json: { title: '回收站内容 35', coverUrl: null, bodyMarkdown: '**私有工作稿**\n\n' + '预览段落。\n\n'.repeat(120) } })
+    }
+  })
+  await page.getByRole('button', { name: '回收站', exact: true }).click()
+  const pager = page.getByRole('navigation', { name: '回收站分页' })
+  await pager.getByRole('button', { name: '下一页' }).click()
+  const title = page.getByRole('button', { name: '回收站内容 35', exact: true })
+  const list = page.getByRole('list', { name: '已移除的内容' })
+  await title.scrollIntoViewIfNeeded()
+  const offset = await list.evaluate(el => el.scrollTop)
+  expect(offset).toBeGreaterThan(0)
+  await title.click()
+  const preview = page.getByRole('dialog', { name: '回收站内容 35' })
+  await expect(preview.getByRole('alert')).toHaveText('读取失败。')
+  unavailable = false
+  await preview.getByRole('button', { name: '重试' }).click()
+  await expect(preview.locator('strong')).toHaveText('私有工作稿')
+  await preview.getByText('预览段落。', { exact: true }).last().scrollIntoViewIfNeeded()
+  await preview.getByRole('button', { name: '关闭' }).click()
+  await expect(title).toBeFocused()
+  expect(await list.evaluate(el => el.scrollTop)).toBe(offset)
+  await expect(pager.getByText('2 / 2 页')).toBeVisible()
+  const readsBeforeReopen = reads
+  await page.keyboard.press('Enter')
+  await expect(preview.locator('strong')).toHaveText('私有工作稿')
+  await page.keyboard.press('Escape')
+  await expect(title).toBeFocused()
+  expect(await list.evaluate(el => el.scrollTop)).toBe(offset)
+  expect(reads).toBeGreaterThan(readsBeforeReopen)
 })

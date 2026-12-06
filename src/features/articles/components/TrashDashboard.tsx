@@ -10,6 +10,7 @@ import { listTrashedContent } from '../api'
 import type { Article, Page, TrashItem } from '../types'
 import { errorMessage } from '../../../shared/lib/errors'
 import { TrashActionDialog, type TrashActionKind } from './TrashAction'
+import { TrashPreviewDialog } from './TrashPreviewDialog'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import './trash-dashboard.css'
 
@@ -39,6 +40,9 @@ export function TrashDashboard({
   const [result, setResult] = useState<Page<TrashItem> | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [preview, setPreview] = useState<{ item: TrashItem; opener: HTMLButtonElement } | null>(
+    null,
+  )
   const [selected, setSelected] = useState<{ item: TrashItem; kind: TrashActionKind } | null>(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -106,7 +110,14 @@ export function TrashDashboard({
                   <li className="trash-item" key={item.id}>
                     <div className="trash-content">
                       <h2 className="trash-item-title">
-                        {item.title || (item.type === 'POST' ? '无标题帖子' : '无标题文章')}
+                        <Button
+                          variant="unstyled"
+                          className="trash-preview-link"
+                          aria-haspopup="dialog"
+                          onClick={(event) => setPreview({ item, opener: event.currentTarget })}
+                        >
+                          {item.title || (item.type === 'POST' ? '无标题帖子' : '无标题文章')}
+                        </Button>
                       </h2>
                       <span className="trash-type">
                         {item.type === 'ARTICLE' ? '文章' : '帖子'}
@@ -147,6 +158,7 @@ export function TrashDashboard({
             <EmptyState title="回收站为空。" />
           ))}
       </Card>
+      {preview && <TrashPreviewDialog {...preview} onClose={() => setPreview(null)} />}
       {selected && (
         <TrashActionDialog
           {...selected.item}

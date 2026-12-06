@@ -42,6 +42,8 @@ export type Uploaded = {
   height: number
 }
 
+export type TrashPreview = Pick<Article, 'title' | 'bodyMarkdown' | 'coverUrl'>
+
 export type TrashItem = Pick<
   Article,
   'id' | 'slug' | 'type' | 'title' | 'version' | 'updatedAt'
