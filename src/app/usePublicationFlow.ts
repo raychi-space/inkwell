@@ -91,7 +91,7 @@ export function usePublicationFlow({
     if (active.current || !current) return
     if (conflict?.id === current.id) {
       // Closing the preview does not make the editor's old version current again.
-      apply(snapshotOf(current))
+      apply(baseline)
       setOpened(true)
       return
     }
@@ -184,6 +184,11 @@ export function usePublicationFlow({
         controller.current = null
       }
     } catch (cause) {
+      if (cause instanceof ApiError && cause.code === 'ARTICLE_VERSION_CONFLICT') {
+        onNotice('工作稿已有新版本。请打开预览核对最新工作稿。')
+        await readConflictingDraft(current.id)
+        return
+      }
       const message = generating
         ? '工作稿已保存，发布信息生成失败。' + errorMessage(cause)
         : errorMessage(cause)
@@ -304,13 +309,16 @@ export function usePublicationFlow({
     canLoadLatest: Boolean(conflict?.latest),
     retryConflictRead,
     reload: () => {
-      if (!conflict?.latest) return
+      if (conflict?.latest) onReload(conflict.latest)
+    },
+    // A freshly opened or restored editor has its own authoritative draft.
+    clearEditorConflict: () => {
+      if (!conflict) return
       prepared.current = null
       savedDraft.current = null
       setConflict(null)
       setPhase('ready')
       setOpened(false)
-      onReload(conflict.latest)
     },
     confirmDiscard,
     slugInvalid,

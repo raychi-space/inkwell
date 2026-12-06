@@ -271,6 +271,7 @@ function Studio({
   }
 
   function edit(article: Article) {
+    publication.clearEditorConflict()
     setCurrent(article)
     setTitle(article.title || documentTitle(article.bodyMarkdown))
     setSummary(article.summary)

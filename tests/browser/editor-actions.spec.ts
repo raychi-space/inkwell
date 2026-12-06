@@ -242,3 +242,85 @@ test('a failed publication retries only the public snapshot and reloads conflict
   expect(reads).toBe(2)
   expect(mutations).toEqual(originalMutations)
 })
+
+for (const action of ['预览发布更新', '保存工作稿']) {
+  test(`metadata save conflict during ${action} preserves the generated fields and recovers without replaying writes`, async ({
+    page,
+  }) => {
+    const { article } = await fixture(page)
+    const requests: string[] = []
+    let conflicted = false
+    let reads = 0
+    page.on('request', (req) => {
+      if (req.url().includes('/api/v1/admin/') && req.method() !== 'GET')
+        requests.push(req.method() + ' ' + new URL(req.url()).pathname)
+    })
+    await page.route('**/contents/actions', async (route) => {
+      const req = route.request()
+      if (req.method() === 'PUT' && !conflicted && req.postDataJSON().title === '生成标题') {
+        conflicted = true
+        Object.assign(article, { title: '其他窗口的标题', version: article.version + 1 })
+        return route.fulfill({
+          status: 409,
+          json: { code: 'ARTICLE_VERSION_CONFLICT', message: '工作稿版本已变化' },
+        })
+      }
+      if (req.method() === 'GET' && ++reads === 1)
+        return route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message: '读取失败' } })
+      await route.fallback()
+    })
+    const preview = page.getByRole('button', { name: '预览发布更新', exact: true })
+    const dialog = page.getByRole('dialog')
+    await page.getByRole('button', { name: action, exact: true }).click()
+    if (action === '保存工作稿') {
+      await expect(page.getByText('工作稿已有新版本。请打开预览核对最新工作稿。')).toBeVisible()
+      await expect(dialog).toHaveCount(0)
+      await preview.click()
+    }
+    await expect(dialog.getByRole('alert')).toContainText('读取最新工作稿失败')
+    await expect(page.getByLabel('发布标题')).toHaveValue('生成标题')
+    await expect(dialog.getByRole('textbox', { name: '摘要', exact: true })).toHaveValue('生成摘要')
+    await expect(dialog.getByRole('button', { name: '确认发布', exact: true })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: '重新生成' })).toHaveCount(0)
+    expect(requests).toEqual([
+      'PUT /api/v1/admin/contents/actions',
+      'POST /api/v1/admin/ai/turns',
+      'PUT /api/v1/admin/contents/actions',
+    ])
+    const writes = [...requests]
+    const retry = dialog.getByRole('button', { name: '重试读取最新工作稿' })
+    await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    await preview.click()
+    await expect(page.getByLabel('发布标题')).toHaveValue('生成标题')
+    await retry.click()
+    const load = dialog.getByRole('button', { name: '载入最新工作稿' })
+    await expect(load).toBeVisible()
+    expect(reads).toBe(2)
+    expect(requests).toEqual(writes)
+
+    if (action === '预览发布更新') {
+      await load.click()
+      await expect(page.getByRole('heading', { name: '其他窗口的标题', exact: true })).toBeVisible()
+      expect(requests).toEqual(writes)
+    } else {
+      // Leaving the editor and opening the same row reads a new editing session.
+      await dialog.getByRole('button', { name: '取消', exact: true }).click()
+      await page.getByRole('button', { name: '← 返回内容管理', exact: true }).click()
+      Object.assign(article, { title: '稍后保存的新版本', version: article.version + 1 })
+      const freshVersion = article.version
+      await page.locator('.content-row').first().click()
+      await expect(page.getByRole('heading', { name: '稍后保存的新版本', exact: true })).toBeVisible()
+      await page.locator('.editable-prose').first().click()
+      await page.keyboard.insertText('新会话正文')
+      const firstPut = page.waitForRequest(
+        (req) => req.method() === 'PUT' && req.url().endsWith('/contents/actions'),
+      )
+      await page.getByRole('button', { name: '保存工作稿', exact: true }).click()
+      const input = (await firstPut).postDataJSON()
+      expect(input.version).toBe(freshVersion)
+      expect(input.bodyMarkdown).toContain('新会话正文')
+      await expect(page.getByText(/工作稿和发布信息已保存/)).toBeVisible()
+      await expect(dialog).toHaveCount(0)
+    }
+  })
+}
