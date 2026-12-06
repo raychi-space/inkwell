@@ -4,6 +4,16 @@ import { createTurn, getTurn } from '../features/ai/api'
 import { ApiError } from '../shared/api/client'
 import { errorMessage } from '../shared/lib/errors'
 
+// The draft save already tried to read the version that rejected its write.
+export class DraftSaveConflict extends Error {
+  constructor(
+    message: string,
+    readonly latest?: Article,
+  ) {
+    super(message)
+  }
+}
+
 export type PublicationFields = { title: string; summary: string; slug: string }
 /** Preview-only taxonomy; nothing here reaches the server before the final submit. */
 export type PublicationTaxonomy = { category: string; tags: string[]; tagInput: string }
@@ -184,9 +194,14 @@ export function usePublicationFlow({
         controller.current = null
       }
     } catch (cause) {
-      if (cause instanceof ApiError && cause.code === 'ARTICLE_VERSION_CONFLICT') {
+      if (
+        cause instanceof DraftSaveConflict ||
+        (cause instanceof ApiError && cause.code === 'ARTICLE_VERSION_CONFLICT')
+      ) {
         onNotice('工作稿已有新版本。请打开预览核对最新工作稿。')
-        await readConflictingDraft(current.id)
+        if (cause instanceof DraftSaveConflict)
+          showConflict(current.id, cause.latest, cause.latest ? '' : cause.message)
+        else await readConflictingDraft(current.id)
         return
       }
       const message = generating
@@ -200,17 +215,20 @@ export function usePublicationFlow({
     }
   }
 
+  function showConflict(id: string, latest?: Article, readError = '') {
+    setConflict({ id, latest })
+    setError(readError)
+    setPhase('conflict')
+  }
+
   async function readConflictingDraft(id: string) {
     setConflict({ id })
     setPhase('reading-conflict')
     setError('')
     try {
-      const latest = await getArticle(id)
-      setConflict({ id, latest })
+      showConflict(id, await getArticle(id))
     } catch (cause) {
-      setError('读取最新工作稿失败。' + errorMessage(cause))
-    } finally {
-      setPhase('conflict')
+      showConflict(id, undefined, '读取最新工作稿失败。' + errorMessage(cause))
     }
   }
 

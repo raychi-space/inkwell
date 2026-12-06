@@ -309,7 +309,9 @@ for (const action of ['预览发布更新', '保存工作稿']) {
       Object.assign(article, { title: '稍后保存的新版本', version: article.version + 1 })
       const freshVersion = article.version
       await page.locator('.content-row').first().click()
-      await expect(page.getByRole('heading', { name: '稍后保存的新版本', exact: true })).toBeVisible()
+      await expect(
+        page.getByRole('heading', { name: '稍后保存的新版本', exact: true }),
+      ).toBeVisible()
       await page.locator('.editable-prose').first().click()
       await page.keyboard.insertText('新会话正文')
       const firstPut = page.waitForRequest(
@@ -324,3 +326,85 @@ for (const action of ['预览发布更新', '保存工作稿']) {
     }
   })
 }
+
+test('an initial draft conflict preserves unsaved text and retries only the failed version read', async ({
+  page,
+}) => {
+  const { article } = await fixture(page)
+  const editor = page.locator('.editable-prose').first()
+  await editor.click()
+  await page.keyboard.insertText('本地尚未保存的正文')
+  const sequence: string[] = []
+  await page.route('**/contents/actions', async (route) => {
+    const method = route.request().method()
+    sequence.push(method)
+    if (method === 'PUT') {
+      Object.assign(article, {
+        title: '另一窗口的工作稿',
+        bodyMarkdown: '# 另一窗口的工作稿\n\n来自新版本的正文。',
+        version: article.version + 1,
+        updatedAt: '2026-12-05T09:00:00Z',
+      })
+      return route.fulfill({
+        status: 409,
+        json: { code: 'ARTICLE_VERSION_CONFLICT', message: '版本冲突' },
+      })
+    }
+    if (sequence.length === 2)
+      return route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message: '读取失败' } })
+    return route.fallback()
+  })
+  const preview = page.getByRole('button', { name: '预览发布更新', exact: true })
+  await preview.click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('alert')).toContainText('读取最新工作稿失败')
+  const retry = dialog.getByRole('button', { name: '重试读取最新工作稿' })
+  await expect(retry).toBeFocused()
+  await expect(dialog.getByRole('button', { name: '重试保存' })).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: '确认发布' })).toBeDisabled()
+  expect(sequence).toEqual(['PUT', 'GET'])
+  await dialog.getByRole('button', { name: '取消', exact: true }).click()
+  await expect(editor).toContainText('本地尚未保存的正文')
+  await preview.click()
+  await retry.click()
+  const load = dialog.getByRole('button', { name: '载入最新工作稿' })
+  await expect(load).toBeFocused()
+  await expect(editor).toContainText('本地尚未保存的正文')
+  await load.click()
+  await expect(editor).toContainText('来自新版本的正文。')
+  await expect(editor).not.toContainText('本地尚未保存的正文')
+  expect(sequence).toEqual(['PUT', 'GET', 'GET'])
+})
+
+test('an initial version change from summary generation preserves that summary on retry', async ({
+  page,
+}) => {
+  const { article } = await fixture(page)
+  const editor = page.locator('.editable-prose').first()
+  await editor.click()
+  await page.keyboard.insertText('保留这一段正文')
+  const version = article.version
+  const sequence: string[] = []
+  await page.route('**/contents/actions', async (route) => {
+    const req = route.request()
+    sequence.push(req.method())
+    if (sequence.length === 1) {
+      Object.assign(article, { summary: '由后台生成的摘要', version: version + 1 })
+      return route.fulfill({
+        status: 409,
+        json: { code: 'ARTICLE_VERSION_CONFLICT', message: '版本冲突' },
+      })
+    }
+    if (sequence.length === 3) {
+      const input = req.postDataJSON()
+      expect(input.version).toBe(version + 1)
+      expect(input.summary).toBe('由后台生成的摘要')
+      expect(input.bodyMarkdown).toContain('保留这一段正文')
+    }
+    return route.fallback()
+  })
+  await page.getByRole('button', { name: '保存工作稿', exact: true }).click()
+  await expect(page.getByText(/工作稿和发布信息已保存/)).toBeVisible()
+  expect(sequence).toEqual(['PUT', 'GET', 'PUT', 'PUT'])
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})

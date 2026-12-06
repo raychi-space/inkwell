@@ -1,6 +1,6 @@
 import { Textarea } from '../shared/ui/Textarea'
 import { Button } from '../shared/ui/Button'
-import { tagNameError, usePublicationFlow } from './usePublicationFlow'
+import { DraftSaveConflict, tagNameError, usePublicationFlow } from './usePublicationFlow'
 import { PublicationDialog } from '../features/articles/components/PublicationDialog'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { MDXEditorMethods } from '@mdxeditor/editor'
@@ -397,12 +397,17 @@ function Studio({
         saved = await saveArticle(current.id, input)
       } catch (error) {
         if (!(error instanceof ApiError) || error.code !== 'ARTICLE_VERSION_CONFLICT') throw error
-        const fresh = await getArticle(current.id)
+        let fresh: Article
+        try {
+          fresh = await getArticle(current.id)
+        } catch (cause) {
+          throw new DraftSaveConflict('读取最新工作稿失败。' + errorMessage(cause))
+        }
         if (
           fresh.updatedAt !== current.updatedAt ||
           fresh.publicUpdatedAt !== current.publicUpdatedAt
         )
-          throw error
+          throw new DraftSaveConflict(error.message, fresh)
         // A background summary completed during saving; preserve it and retry only this version change.
         saved = await saveArticle(current.id, {
           ...input,
