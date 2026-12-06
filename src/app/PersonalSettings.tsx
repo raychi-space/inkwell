@@ -189,7 +189,6 @@ export function PersonalSettings(p: Props) {
   return (
     <main className="workspace studio-page management-page">
       <PageHeader
-        kicker="ACCOUNT"
         title="个人设置"
         actions={
           <Button variant="secondary" disabled={pending} onClick={() => void refresh()}>

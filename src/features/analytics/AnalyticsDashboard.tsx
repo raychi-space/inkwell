@@ -83,7 +83,6 @@ export function AnalyticsDashboard() {
   return (
     <main className="workspace studio-page analytics-page">
       <PageHeader
-        kicker="ANALYTICS"
         title="访问统计"
         subtitle="公开站的访问与来源 · 北京时间"
         actions={

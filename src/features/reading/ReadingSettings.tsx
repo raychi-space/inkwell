@@ -100,7 +100,6 @@ export function ReadingSettings({
   return (
     <main className="workspace studio-page management-page">
       <PageHeader
-        kicker="READING"
         title="拾阅管理"
         actions={
           <>

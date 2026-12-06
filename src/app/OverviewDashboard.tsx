@@ -114,7 +114,6 @@ export function OverviewDashboard({
   return (
     <main className="workspace studio-page analytics-page overview-page">
       <PageHeader
-        kicker="OVERVIEW"
         title="概览"
         actionsLabel="概览操作"
         actions={

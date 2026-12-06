@@ -49,7 +49,10 @@
 }
 
 :root {
-  font-family: Inter, Arial, 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  --studio-list-gutter: 24px;
+  --studio-list-row-height: 74px;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   color: var(--studio-text);
   background: var(--studio-bg);
   font-synthesis: none;
@@ -312,22 +315,21 @@ a {
 .dashboard-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 30px;
-  margin-bottom: 35px;
+  align-items: center;
+  gap: 16px;
 }
 .dashboard-head h1 {
-  font-family: Georgia, 'Songti SC', serif;
-  font-size: 26px;
-  line-height: 1.2;
-  margin: 7px 0;
-  font-weight: 600;
-}
-.dashboard-head p:last-child {
-  color: var(--studio-muted);
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
   margin: 0;
+  font-weight: 650;
+}
+.dashboard-head h1 + p {
+  color: var(--studio-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 6px 0 0;
 }
 .create-actions {
   display: flex;
@@ -367,10 +369,9 @@ a {
 }
 .dashboard-card {
   min-width: 0;
-  border: 1px solid var(--studio-surface);
+  border: 1px solid var(--studio-border);
   border-radius: 12px;
   background: var(--studio-panel);
-  box-shadow: 0 8px 28px var(--studio-shadow);
 }
 .recent-card {
   min-height: 560px;
@@ -963,14 +964,14 @@ a {
   max-width: 1640px;
   width: 100%;
   margin: 0 auto;
-  padding: 20px clamp(16px, 2vw, 28px) 24px;
+  padding: 28px clamp(20px, 3vw, 48px) 28px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 .studio-head {
   flex: none;
-  margin: 0 0 12px;
+  margin: 0 0 24px;
 }
 .studio-grid {
   display: grid;
@@ -1169,7 +1170,7 @@ a {
   align-items: flex-end;
 }
 .editor-workspace .editor-head h1 {
-  font-family: Georgia, 'Songti SC', serif;
+  font-family: inherit;
   font-size: 30px;
   line-height: 1.2;
   font-weight: 600;
@@ -1944,13 +1945,6 @@ a {
 .sidebar-backdrop {
   display: none;
 }
-.management-page .dashboard-head h1 {
-  font-family: Georgia, 'Songti SC', serif;
-  font-size: 26px;
-  line-height: 1.2;
-  margin: 7px 0;
-  font-weight: 600;
-}
 .management-scroll {
   flex: 1;
   min-height: 0;
@@ -1998,10 +1992,11 @@ a {
   margin-bottom: 20px;
 }
 .management-page .settings-group {
-  margin: 18px 0;
-  padding: 16px;
-  border-color: var(--studio-surface);
-  border-radius: 10px;
+  margin: 24px 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--studio-border);
+  border-radius: 0;
   box-shadow: none;
 }
 .management-page .settings-group:last-child {
@@ -2602,8 +2597,8 @@ a {
   letter-spacing: 0.14em;
 }
 .studio-page .create-actions button {
-  padding: 10px 13px;
-  font-size: 12px;
+  padding: 8px 14px;
+  font-size: 14px;
 }
 .studio-page .content-filters {
   padding: 0 22px 18px;
@@ -2619,7 +2614,8 @@ a {
 }
 
 .management-page .settings-group legend {
-  font-size: 13px;
+  padding: 0 10px 0 0;
+  font-size: 16px;
 }
 .entity-row {
   padding: 10px;
@@ -2635,6 +2631,13 @@ a {
   gap: 20px;
 }
 @media (max-width: 680px) {
+  :root {
+    --studio-list-gutter: 12px;
+    --studio-list-row-height: 72px;
+  }
+  .studio-head {
+    margin-bottom: 16px;
+  }
   .studio-page .dashboard-head h1 {
     font-size: 26px;
   }
@@ -3578,14 +3581,32 @@ a {
   padding-bottom: 20px;
 }
 .overview-metrics {
-  margin-bottom: 12px;
+  gap: 0;
+  margin-bottom: 20px;
+  padding-block: 8px;
+  border: 1px solid var(--studio-border);
+  border-radius: 12px;
+  background: var(--studio-panel);
+}
+.overview-metrics > .dashboard-card {
+  border: 0;
+  border-radius: 0;
+  padding: 12px var(--studio-list-gutter);
+}
+.overview-metrics > .dashboard-card + .dashboard-card {
+  border-inline-start: 1px solid var(--studio-border);
+}
+@media (max-width: 900px) {
+  .overview-metrics > .dashboard-card:nth-child(odd) {
+    border-inline-start: 0;
+  }
 }
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(230px, 1fr);
-  gap: 12px;
+  gap: 20px;
   align-items: stretch;
-  margin-bottom: 12px;
+  margin-bottom: 20px;
 }
 .overview-trend,
 .overview-reading,
@@ -3657,7 +3678,7 @@ a {
   gap: 16px;
   align-items: center;
   width: 100%;
-  padding: 10px 0;
+  padding: 14px 0;
   text-align: left;
   color: inherit;
   background: none;
@@ -3999,7 +4020,7 @@ a {
   .analytics-filter input {
     font-size: 16px;
   }
-  .analytics-metrics {
+  .analytics-page .analytics-metrics {
     gap: 10px;
   }
   .analytics-metrics section,
@@ -4053,38 +4074,6 @@ a {
   border-radius: 8px;
   padding: 1rem;
   font: inherit;
-}
-
-.trash-list {
-  min-height: 0;
-  overflow-y: auto;
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 16px;
-}
-.trash-item {
-  border: 1px solid var(--studio-border, var(--studio-surface));
-  padding: 18px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 16px;
-}
-.trash-item > div:first-child {
-  min-width: 0;
-  flex: 1 1 240px;
-}
-.trash-item-title {
-  overflow-wrap: anywhere;
-  font-size: 1.1rem;
-}
-.trash-item p {
-  color: var(--studio-muted, var(--studio-muted));
-}
-.trash-action-dialog {
-  max-width: min(540px, calc(100vw - 32px));
-  overflow-wrap: anywhere;
 }
 
 .reading-integration-status {
@@ -4480,10 +4469,16 @@ a {
   margin: 0 0 12px;
   flex-shrink: 0;
 }
+.reading-tabs button:not(:disabled):hover {
+  background: var(--studio-surface);
+}
 .reading-tabs button.active,
-.reading-tabs button[aria-current='page'] {
-  background: var(--studio-text);
-  color: var(--studio-panel);
+.reading-tabs button[aria-current='page'],
+.reading-tabs button[aria-selected='true'] {
+  background: var(--studio-positive-bg);
+  color: var(--studio-positive);
+  border-color: var(--studio-border);
+  font-weight: 650;
 }
 .personal-settings,
 .taxonomy-management {

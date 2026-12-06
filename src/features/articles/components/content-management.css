@@ -123,7 +123,7 @@
   gap: 16px;
   align-items: center;
   text-align: start;
-  padding-inline: 24px;
+  padding-inline: var(--studio-list-gutter);
 }
 .content-management-list .content-column-labels {
   padding-block: 8px;
@@ -145,7 +145,7 @@
   scrollbar-gutter: auto;
 }
 .content-management-list .recent-card .content-row {
-  min-height: 74px;
+  min-height: var(--studio-list-row-height);
   border: 0;
   border-bottom: 1px solid var(--studio-border);
   border-radius: 0;
@@ -249,8 +249,7 @@
   .content-management-list .recent-card .content-row {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 2px 6px;
-    min-height: 72px;
-    padding: 10px 12px;
+    padding: 10px var(--studio-list-gutter);
   }
   .content-management-list .content-row-main {
     grid-row: span 2;

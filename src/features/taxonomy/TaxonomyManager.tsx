@@ -124,7 +124,7 @@ export function TaxonomyManager(p: Props) {
   const rows = items.filter((v) => v.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()))
   return (
     <main className="workspace studio-page management-page">
-      <PageHeader kicker="CONTENT STUDIO" title="内容管理" />
+      <PageHeader title="内容管理" />
       {p.navigation}
       <div className="management-scroll taxonomy-management">
         <Card>

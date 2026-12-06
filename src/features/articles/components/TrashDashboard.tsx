@@ -1,3 +1,6 @@
+import { Card } from '../../../shared/ui/Card'
+import { Feedback } from '../../../shared/ui/Feedback'
+import { EmptyState } from '../../../shared/ui/EmptyState'
 import { Pagination } from '../../../shared/ui/Pagination'
 import { Button } from '../../../shared/ui/Button'
 import { useSessionState } from '../../../shared/lib/useSessionState'
@@ -8,6 +11,15 @@ import type { Article, Page, TrashItem } from '../types'
 import { errorMessage } from '../../../shared/lib/errors'
 import { TrashActionDialog, type TrashActionKind } from './TrashAction'
 import { PageHeader } from '../../../shared/ui/PageHeader'
+import './trash-dashboard.css'
+
+const trashDate = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+})
 
 export function TrashDashboard({
   busy,
@@ -51,84 +63,90 @@ export function TrashDashboard({
     return () => controller.abort()
   }, [page, retry])
 
+  function refresh() {
+    invalidateReadCache()
+    setRetry((value) => value + 1)
+  }
+
   return (
-    <main className="workspace studio-page dashboard-page">
+    <main className="workspace studio-page dashboard-page trash-page">
       <PageHeader
-        kicker="CONTENT STUDIO"
         title="回收站"
-        subtitle="已移除的内容保留在这里，不会自动清空。恢复后为草稿，需要手动发布。"
+        subtitle="内容会保留到手动删除。恢复后存为草稿。"
         actions={
-          <Button
-            variant="secondary"
-            disabled={busy || loading}
-            onClick={() => {
-              invalidateReadCache()
-              setRetry((value) => value + 1)
-            }}
-          >
+          <Button disabled={busy || loading} onClick={refresh}>
             刷新
           </Button>
         }
       />
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      )}
-      {loading && <p role="status">加载回收站…</p>}
-      {error && (
-        <div role="alert">
-          <p className="notice">{error}</p>
-          <Button
-            variant="secondary"
-            disabled={busy}
-            onClick={() => {
-              invalidateReadCache()
-              setRetry((value) => value + 1)
-            }}
-          >
-            重新加载
-          </Button>
-        </div>
-      )}
-      {result && (
-        <>
-          {result.items.length === 0 && <p>回收站为空。</p>}
-          <ul className="trash-list">
-            {result.items.map((item) => (
-              <li className="trash-item" key={item.id}>
-                <div>
-                  <h2 className="trash-item-title">
-                    {item.title || (item.type === 'POST' ? '无标题帖子' : '无标题文章')}
-                  </h2>
-                  <p>
-                    {item.type === 'ARTICLE' ? '文章' : '帖子'} · 移入时间{' '}
-                    {new Date(item.trashedAt).toLocaleString('zh-CN')}
-                  </p>
-                </div>
-                <div className="actions">
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => setSelected({ item, kind: 'recover' })}
-                  >
-                    恢复为草稿
-                  </Button>
-                  <Button
-                    variant="danger"
-                    className="danger"
-                    disabled={busy}
-                    onClick={() => setSelected({ item, kind: 'purge' })}
-                  >
-                    永久删除
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-          <Pagination {...result} busy={busy || loading} onPage={setPage} label="回收站分页" />
-        </>
-      )}
+      {notice && <Feedback>{notice}</Feedback>}
+      <Card className="trash-panel" aria-label="回收站内容" aria-busy={loading}>
+        {loading && (
+          <p className="trash-loading" role="status">
+            加载回收站…
+          </p>
+        )}
+        {error && (
+          <Feedback tone="error" busy={busy} onRetry={refresh} retryLabel="重新加载">
+            {error}
+          </Feedback>
+        )}
+        {result &&
+          (result.items.length ? (
+            <>
+              <div className="trash-columns">
+                <span>
+                  内容{result.total <= result.pageSize && <small>共 {result.total} 条</small>}
+                </span>
+                <span>移入时间</span>
+                <span>操作</span>
+              </div>
+              <ul className="trash-list" aria-label="已移除的内容">
+                {result.items.map((item) => (
+                  <li className="trash-item" key={item.id}>
+                    <div className="trash-content">
+                      <h2 className="trash-item-title">
+                        {item.title || (item.type === 'POST' ? '无标题帖子' : '无标题文章')}
+                      </h2>
+                      <span className="trash-type">
+                        {item.type === 'ARTICLE' ? '文章' : '帖子'}
+                      </span>
+                    </div>
+                    <time dateTime={item.trashedAt}>
+                      <span className="sr-only">移入时间 </span>
+                      {trashDate.format(new Date(item.trashedAt))}
+                    </time>
+                    <div className="trash-actions">
+                      <Button
+                        disabled={busy}
+                        onClick={() => setSelected({ item, kind: 'recover' })}
+                      >
+                        恢复为草稿
+                      </Button>
+                      <Button
+                        variant="danger"
+                        disabled={busy}
+                        onClick={() => setSelected({ item, kind: 'purge' })}
+                      >
+                        永久删除
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {result.total > result.pageSize && (
+                <Pagination
+                  {...result}
+                  busy={busy || loading}
+                  onPage={setPage}
+                  label="回收站分页"
+                />
+              )}
+            </>
+          ) : (
+            <EmptyState title="回收站为空。" />
+          ))}
+      </Card>
       {selected && (
         <TrashActionDialog
           {...selected.item}

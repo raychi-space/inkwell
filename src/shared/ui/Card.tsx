@@ -14,7 +14,7 @@ export function CardHead({
   subtitle,
   aside,
 }: {
-  eyebrow: string
+  eyebrow?: string
   title: ReactNode
   subtitle?: ReactNode
   aside?: ReactNode
@@ -22,7 +22,7 @@ export function CardHead({
   return (
     <div className="card-head">
       <div>
-        <p className="eyebrow">{eyebrow}</p>
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h2>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
       </div>

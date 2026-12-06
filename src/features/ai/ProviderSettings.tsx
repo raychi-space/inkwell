@@ -164,7 +164,6 @@ export function ProviderSettings() {
         aria-label="模型服务商配置"
       >
         <CardHead
-          eyebrow="MODEL CONNECTIONS"
           title="模型服务商"
           subtitle="一个连接，管理多个模型。"
           aside={

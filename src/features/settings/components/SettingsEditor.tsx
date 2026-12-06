@@ -355,7 +355,6 @@ export function SettingsEditor({
   return (
     <main className="workspace studio-page management-page">
       <PageHeader
-        kicker="SITE STUDIO"
         title="网站管理"
         subtitle="管理个人介绍、项目与网站上的外部链接。"
         actions={

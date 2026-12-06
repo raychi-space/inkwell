@@ -140,11 +140,7 @@ export function AgentSettings({
 
   return (
     <main className="workspace studio-page management-page">
-      <PageHeader
-        kicker="AI STUDIO"
-        title="助手管理"
-        subtitle="为不同任务创建助手，配置各自的模型和工作方式。"
-      />
+      <PageHeader title="助手管理" subtitle="为不同任务创建助手，配置各自的模型和工作方式。" />
       {navigation}
       {notice && <Feedback>{notice}</Feedback>}
       {writeError && <Feedback tone="error">{writeError}</Feedback>}
@@ -155,7 +151,6 @@ export function AgentSettings({
           aria-label="助手配置"
         >
           <CardHead
-            eyebrow="YOUR ASSISTANTS"
             title="助手"
             subtitle="选择模型，再告诉它应该怎样帮助你。"
             aside={
