@@ -85,7 +85,7 @@ export function ChangePassword({
   const Container = embedded ? 'section' : 'main'
   return (
     <Container className={embedded ? '' : 'workspace studio-page'}>
-      {!embedded && <PageHeader kicker="账户安全" title="修改密码" />}
+      {!embedded && <PageHeader title="修改密码" />}
       <form className="dashboard-card password-form" aria-label="密码设置" onSubmit={submit}>
         {embedded && <h2>修改密码</h2>}
         <p className="settings-help">修改成功后，所有设备的登录都会失效，请使用新密码重新登录。</p>

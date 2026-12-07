@@ -1,3 +1,5 @@
+import '../../../shared/ui/confirm-dialog.css'
+import './trash-dashboard.css'
 import { Button } from '../../../shared/ui/Button'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -74,18 +76,21 @@ export function TrashActionDialog({
   return (
     <dialog
       ref={dialog}
-      className="publication-dialog trash-action-dialog"
+      className="management-dialog studio-confirm-dialog trash-action-dialog"
       aria-labelledby="trash-action-title"
+      aria-describedby="trash-subject trash-consequence"
       onCancel={(event) => {
         event.preventDefault()
         if (!pending) onClose()
       }}
     >
       <h2 id="trash-action-title">{labels[kind]}？</h2>
-      <p className="trash-item-title">{title || '无标题内容'}</p>
-      <p>{explanations[kind]}</p>
+      <p id="trash-subject" className="trash-subject">
+        {title || '无标题内容'}
+      </p>
+      <p id="trash-consequence">{explanations[kind]}</p>
       {error && (
-        <p role="alert" className="notice">
+        <p role="alert" className="notice error">
           {error}
         </p>
       )}
@@ -94,8 +99,7 @@ export function TrashActionDialog({
           取消
         </Button>
         <Button
-          variant="unstyled"
-          className={kind === 'purge' ? 'danger' : 'primary'}
+          variant={kind === 'purge' ? 'danger' : 'primary'}
           disabled={pending}
           onClick={() => void commit()}
         >

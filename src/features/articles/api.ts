@@ -7,6 +7,7 @@ import type {
   ContentRevision,
   ContentRevisionSummary,
   TrashItem,
+  TrashPreview,
 } from './types'
 
 type ArticleInput = Pick<
@@ -125,6 +126,10 @@ export function restoreContentRevision(
 export function listTrashedContent(page: number, signal: AbortSignal): Promise<Page<TrashItem>> {
   return readApi(`/api/v1/admin/trash?page=${page}&pageSize=20`, { signal })
 }
+export function getTrashPreview(id: string, signal: AbortSignal): Promise<TrashPreview> {
+  return api(`/api/v1/admin/trash/${encodeURIComponent(id)}`, { signal })
+}
+
 export function moveContentToTrash(
   id: string,
   expectedVersion: number,

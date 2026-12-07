@@ -72,7 +72,6 @@ export function AssistantManagement(p: Props) {
   ) : (
     <main className="workspace studio-page management-page">
       <PageHeader
-        kicker="AI STUDIO"
         title="助手管理"
         actions={
           <Button

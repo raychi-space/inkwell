@@ -802,7 +802,6 @@ function Studio({
                 <div className="card-head editor-label">
                   <div>
                     <h2>正文</h2>
-                    <p className="eyebrow">WRITING SPACE</p>
                   </div>
                   <span>
                     {current.type === 'ARTICLE'

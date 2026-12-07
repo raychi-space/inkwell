@@ -24,6 +24,7 @@ import {
   InsertCodeBlock,
 } from '@mdxeditor/editor'
 import { upload } from '../api'
+import { previewImageUrl } from '../previewImageUrl'
 import type { Article } from '../types'
 import type { EditorAgentAdapter } from '../../../shared/types/editor'
 import { createEditorAgentAdapter } from './editorAgentAdapter'
@@ -103,10 +104,7 @@ export function RichEditor({
             onPending(-1)
           }
         },
-        imagePreviewHandler: async (source: string) =>
-          source.startsWith('/api/v1/public/assets/')
-            ? source.replace('/api/v1/public/assets/', '/api/v1/admin/assets/')
-            : source,
+        imagePreviewHandler: async (source: string) => previewImageUrl(source),
       }),
       toolbarPlugin({
         toolbarContents: () => (

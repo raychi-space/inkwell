@@ -171,7 +171,6 @@ export function ContentDashboard({
   return (
     <main className="workspace studio-page dashboard-page content-management-list">
       <PageHeader
-        kicker="CONTENT STUDIO"
         title="内容管理"
         actionsLabel="新建内容"
         actions={
