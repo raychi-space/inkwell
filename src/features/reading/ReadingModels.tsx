@@ -136,7 +136,11 @@ export function ReadingModels({
                           hideLabel
                           floating
                           label={`${c.label}模型`}
-                          disabled={busy || !report.metadataAvailable}
+                          disabled={
+                            busy ||
+                            !report.metadataAvailable ||
+                            c.currentKey.startsWith('assistant:')
+                          }
                           value={modelDrafts[c.key] ?? c.currentKey}
                           onChange={(selection) =>
                             setModelDrafts((prev) => {
@@ -151,7 +155,10 @@ export function ReadingModels({
                               ? [
                                   {
                                     value: c.currentKey,
-                                    label: `${c.currentLabel}（未配置）`,
+                                    label:
+                                      c.configured && c.currentKey.startsWith('assistant:')
+                                        ? c.currentLabel
+                                        : `${c.currentLabel}（未配置）`,
                                     disabled: true,
                                   },
                                 ]
@@ -166,7 +173,10 @@ export function ReadingModels({
                           variant="secondary"
                           className="secondary-button"
                           disabled={
-                            busy || !report.metadataAvailable || modelDrafts[c.key] === undefined
+                            busy ||
+                            !report.metadataAvailable ||
+                            c.currentKey.startsWith('assistant:') ||
+                            modelDrafts[c.key] === undefined
                           }
                           onClick={() =>
                             void save(
@@ -180,7 +190,9 @@ export function ReadingModels({
                             )
                           }
                         >
-                          保存模型
+                          {c.currentKey.startsWith('assistant:')
+                            ? '由 Agent Core 管理'
+                            : '保存模型'}
                         </Button>
                       </td>
                     </tr>
@@ -207,6 +219,7 @@ export function ReadingModels({
                     key={b.service}
                     onSubmit={(e) => {
                       e.preventDefault()
+                      if (b.service === 'agent-core') return
                       void save(
                         () => updateReadingBudget(b.service, value),
                         () =>
@@ -230,7 +243,7 @@ export function ReadingModels({
                         {label}
                         <Input
                           aria-label={`${b.service}${label}限额`}
-                          disabled={busy}
+                          disabled={busy || b.service === 'agent-core'}
                           type="number"
                           min={0}
                           max={1000000}
@@ -259,9 +272,9 @@ export function ReadingModels({
                     <Button
                       variant="secondary"
                       className="secondary-button"
-                      disabled={busy || !budgetDrafts[b.service]}
+                      disabled={busy || b.service === 'agent-core' || !budgetDrafts[b.service]}
                     >
-                      保存限额
+                      {b.service === 'agent-core' ? '由 Agent Core 管理' : '保存限额'}
                     </Button>
                   </form>
                 )
