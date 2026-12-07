@@ -3,11 +3,15 @@ import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 const sample = (name: string) =>
   JSON.parse(readFileSync(new URL('./fixtures/reading-' + name + '.json', import.meta.url), 'utf8'))
-async function fixture(page: Page, missingModel = false) {
+async function fixture(page: Page, missingModel = false, managed = false) {
   const sources = sample('sources'),
     models = sample('models'),
     dashboard = sample('dashboard')
   if (missingModel) Object.assign(models.capabilities[0], { currentKey: 'retired', currentLabel: '旧模型' })
+  if (managed) {
+    Object.assign(models.capabilities[0], { currentKey: 'assistant:fixture', currentLabel: '精选预筛助手 · MiniMax-M4' })
+    Object.assign(models.budgets[0], { service: 'agent-core', perMinute: 2, usedMinute: 1 })
+  }
   const writes: string[] = []
   let release: (() => void) | undefined
   let holdWrites = false
@@ -86,6 +90,18 @@ async function fixture(page: Page, missingModel = false) {
     },
   }
 }
+
+test('Agent Core bindings and actual-send limits are visible and read-only in Reading', async ({ page }) => {
+  const f = await fixture(page, false, true)
+  await page.getByRole('button', { name: '配置拾阅模型', exact: true }).click()
+  const row = page.getByRole('row').filter({ hasText: '精选预筛助手 · MiniMax-M4' })
+  await expect(row.getByRole('combobox')).toBeDisabled()
+  await expect(row.getByRole('button', { name: '由 Agent Core 管理' })).toBeDisabled()
+  const budget = page.getByRole('spinbutton', { name: 'agent-core每分钟限额' })
+  await expect(budget).toHaveValue('2')
+  await expect(budget).toBeDisabled()
+  expect(f.writes).toEqual([])
+})
 
 test('refresh is read-only; task paging and configured model choices remain available', async ({
   page,
