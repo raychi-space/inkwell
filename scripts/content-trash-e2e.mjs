@@ -1,5 +1,5 @@
 import { editorMenuAction } from './editor-menu-action.mjs'
-/** Real recycle-bin lifecycle against disposable MySQL/API and production studio. */
+/** Real recycle-bin lifecycle against an isolated content database, API and production studio build. */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -96,7 +96,12 @@ try {
   assert.deepEqual(await (await owner.request.get(api + '/api/v1/admin/assets/' + image.id + '/content')).body(), png)
   const row = page.locator('.trash-item').filter({ hasText: title })
   const previewTitle = row.getByRole('button', { name: title, exact: true })
-  await previewTitle.click()
+  const [previewResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/admin/trash/' + item.id),
+    previewTitle.click(),
+  ])
+  assert.equal(previewResponse.status(), 200)
+  assert.match(await previewResponse.headerValue('cache-control'), /\bno-store\b/)
   const preview = page.getByRole('dialog', { name: title, exact: true })
   await preview.getByText('私密工作稿。', { exact: true }).waitFor()
   for (const alt of ['图', '封面']) {
@@ -123,6 +128,7 @@ try {
   // replace a transient notice in fixtures with the Agent bridge disabled.
   const restored = await req('/api/v1/admin/contents/' + item.id)
   assert.equal(restored.status, 'DRAFT')
+  await req('/api/v1/admin/trash/' + item.id, 'GET', undefined, 404)
   assert.equal(restored.bodyMarkdown, item.bodyMarkdown)
   assert.equal(restored.slug, item.slug)
   assert.equal(restored.publishedAt, publishedAt)
@@ -152,6 +158,7 @@ try {
   await page.getByText('已永久删除该内容。', { exact: true }).waitFor()
   await req('/api/v1/admin/contents/' + item.id, 'GET', undefined, 404)
   assert.equal((await owner.request.get(api + '/api/v1/admin/assets/' + image.id + '/content')).status(), 404)
+  await req('/api/v1/admin/trash/' + item.id, 'GET', undefined, 404)
   // Real POST pagination and long title wrapping. Failure below is explicitly injected.
   for (let i = 0; i < 21; i++) {
     let post = await create('POST')
@@ -169,6 +176,14 @@ try {
   await page.getByRole('button', { name: '重新加载', exact: true }).click()
   await page.locator('.trash-item').first().waitFor()
   assert.equal(await page.locator('.trash-item').count(), 20)
+  const postTitle = page.getByRole('button', { name: /^分页帖子-/ }).first()
+  const postName = await postTitle.innerText()
+  await postTitle.click()
+  const postPreview = page.getByRole('dialog', { name: postName, exact: true })
+  await postPreview.getByText('回收分页正文。', { exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  await postPreview.waitFor({ state: 'hidden' })
+  assert.ok(await postTitle.evaluate(el => el === document.activeElement))
   await page.getByRole('button', { name: '下一页', exact: true }).click()
   await page.getByRole('navigation', { name: '回收站分页' }).getByText(/^2 \/ /).waitFor()
   assert.ok(await page.locator('.trash-item').count() >= 1)
