@@ -66,6 +66,49 @@ export default function App() {
   )
 }
 
+function SettingsWorkspace({
+  initialValue,
+  onLoaded,
+  onSaved,
+  onDirtyChange,
+  onBusyChange,
+}: {
+  initialValue: SiteSettings | null
+  onLoaded: (value: SiteSettings) => void
+  onSaved: (value: SiteSettings) => void
+  onDirtyChange: (dirty: boolean) => void
+  onBusyChange: (busy: boolean) => void
+}) {
+  const [siteDirty, setSiteDirty] = useState(false)
+  const [providerDirty, setProviderDirty] = useState(false)
+  const [siteBusy, setSiteBusy] = useState(false)
+  const [providerBusy, setProviderBusy] = useState(false)
+  useEffect(() => {
+    onDirtyChange(siteDirty || providerDirty)
+  }, [onDirtyChange, providerDirty, siteDirty])
+  useEffect(() => {
+    onBusyChange(siteBusy || providerBusy)
+  }, [onBusyChange, providerBusy, siteBusy])
+  useEffect(() => {
+    return () => {
+      onDirtyChange(false)
+      onBusyChange(false)
+    }
+  }, [onBusyChange, onDirtyChange])
+  return (
+    <SettingsEditor
+      providers={
+        <ProviderSettings onDirtyChange={setProviderDirty} onBusyChange={setProviderBusy} />
+      }
+      initialValue={initialValue}
+      onLoaded={onLoaded}
+      onSaved={onSaved}
+      onDirtyChange={setSiteDirty}
+      onBusyChange={setSiteBusy}
+    />
+  )
+}
+
 function Studio({
   session,
   onSessionEnd,
@@ -592,8 +635,7 @@ function Studio({
           onBusyChange={setManagementBusy}
         />
       ) : view === 'settings' ? (
-        <SettingsEditor
-          providers={<ProviderSettings />}
+        <SettingsWorkspace
           initialValue={siteSettings}
           onLoaded={rememberSettings}
           onSaved={rememberSettings}
