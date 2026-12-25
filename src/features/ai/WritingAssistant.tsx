@@ -148,21 +148,23 @@ export function WritingAssistant({
     }
   }, [adapterRef, previewHost])
   function clearSelection() {
-    if (selection) adapterRef.current?.releaseSelection(selection.selectionId)
-    if (insertion) adapterRef.current?.releaseInsertion(insertion.insertionId)
+    const current = selectionState.current
+    if (current.selection) adapterRef.current?.releaseSelection(current.selection.selectionId)
+    if (current.insertion) adapterRef.current?.releaseInsertion(current.insertion.insertionId)
     setSelection(null)
     setInsertion(null)
     callbacks.current.onLock(false)
   }
   function chooseInsertion() {
     const target = adapterRef.current?.captureInsertion()
+    const current = selectionState.current
     if (!target) {
-      if (insertion) adapterRef.current?.releaseInsertion(insertion.insertionId)
+      if (current.insertion) adapterRef.current?.releaseInsertion(current.insertion.insertionId)
       setRetry(null)
       setNotice('请先在正文中设置光标；可选择空段落或公式前后。')
       return
     }
-    if (selection) adapterRef.current?.releaseSelection(selection.selectionId)
+    if (current.selection) adapterRef.current?.releaseSelection(current.selection.selectionId)
     setSelection(null)
     setInsertion(target)
     setRetry(null)

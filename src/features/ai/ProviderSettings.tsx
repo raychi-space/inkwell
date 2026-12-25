@@ -14,7 +14,13 @@ import { ProviderLogo } from './ProviderLogo'
 
 const emptyProvider = { name: '', enabled: true, baseUrl: '', models: [] as string[] }
 
-export function ProviderSettings() {
+export function ProviderSettings({
+  onDirtyChange,
+  onBusyChange,
+}: {
+  onDirtyChange?: (dirty: boolean) => void
+  onBusyChange?: (busy: boolean) => void
+} = {}) {
   const [allProviders, setProviders] = useState<Provider[]>([])
   const [providerId, setProviderId] = useState<string | null>(null)
   const [p, setP] = useState(emptyProvider)
@@ -47,6 +53,18 @@ export function ProviderSettings() {
       if (readGeneration.current === call) setReading(false)
     }
   }
+  useEffect(() => {
+    onDirtyChange?.(providerDirty)
+  }, [onDirtyChange, providerDirty])
+  useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
+  useEffect(() => {
+    return () => {
+      onDirtyChange?.(false)
+      onBusyChange?.(false)
+    }
+  }, [onBusyChange, onDirtyChange])
   useEffect(() => {
     void refresh()
     return () => {

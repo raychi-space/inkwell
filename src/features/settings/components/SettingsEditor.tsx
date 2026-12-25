@@ -275,14 +275,19 @@ export function SettingsEditor({
   initialValue,
   onLoaded,
   onSaved,
+  onDirtyChange,
+  onBusyChange,
   providers,
 }: {
   providers?: ReactNode
   initialValue: SiteSettings | null
   onLoaded: (value: SiteSettings) => void
   onSaved: (value: SiteSettings) => void
+  onDirtyChange?: (dirty: boolean) => void
+  onBusyChange?: (busy: boolean) => void
 }) {
   const [value, setValue] = useState<SiteSettings | null>(initialValue)
+  const [baseline, setBaseline] = useState<SiteSettings | null>(initialValue)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [readError, setReadError] = useState('')
@@ -302,6 +307,7 @@ export function SettingsEditor({
         // Refresh the snapshot without overwriting edits made while it was loading.
         if (revision === 0 && editRevision.current === 0) {
           setValue(settings)
+          setBaseline(settings)
           onLoaded(settings)
         }
       })
@@ -313,6 +319,20 @@ export function SettingsEditor({
       active = false
     }
   }, [onLoaded, reload])
+  const dirty = Boolean(value && baseline && JSON.stringify(value) !== JSON.stringify(baseline))
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
+  useEffect(() => {
+    onBusyChange?.(busy)
+  }, [busy, onBusyChange])
+  useEffect(() => {
+    return () => {
+      onDirtyChange?.(false)
+      onBusyChange?.(false)
+    }
+  }, [onBusyChange, onDirtyChange])
+
   function change(next: SiteSettings) {
     editRevision.current++
     setValue(next)
@@ -341,6 +361,7 @@ export function SettingsEditor({
       const saved = await saveSettings(value)
       editRevision.current++
       setValue(saved)
+      setBaseline(saved)
       onSaved(saved)
       setReadError('')
       setAttempted(false)
