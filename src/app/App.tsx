@@ -597,6 +597,8 @@ function Studio({
           initialValue={siteSettings}
           onLoaded={rememberSettings}
           onSaved={rememberSettings}
+          onDirtyChange={setManagementDirty}
+          onBusyChange={setManagementBusy}
         />
       ) : current ? (
         <main className="workspace studio-page editor-workspace">

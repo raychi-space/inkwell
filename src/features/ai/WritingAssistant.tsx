@@ -148,8 +148,9 @@ export function WritingAssistant({
     }
   }, [adapterRef, previewHost])
   function clearSelection() {
-    if (selection) adapterRef.current?.releaseSelection(selection.selectionId)
-    if (insertion) adapterRef.current?.releaseInsertion(insertion.insertionId)
+    const current = selectionState.current
+    if (current.selection) adapterRef.current?.releaseSelection(current.selection.selectionId)
+    if (current.insertion) adapterRef.current?.releaseInsertion(current.insertion.insertionId)
     setSelection(null)
     setInsertion(null)
     callbacks.current.onLock(false)
