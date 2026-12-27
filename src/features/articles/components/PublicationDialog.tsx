@@ -64,7 +64,7 @@ export function PublicationDialog({
     if (phase === 'conflict') conflictAction.current?.focus()
     if (phase === 'ready')
       dialog.current
-        ?.querySelector<HTMLElement>(article ? '#publication-heading' : '#publication-slug')
+        ?.querySelector<HTMLElement>(article ? '#publication-heading' : 'button[type="submit"]')
         ?.focus()
   }, [phase, confirmingDiscard, article])
   useEffect(() => {
@@ -91,12 +91,12 @@ export function PublicationDialog({
         <h2 id="publication-title">发布预览</h2>
         <p role="status">{phaseMessages[phase] ?? '检查并编辑以下信息，确认后才会对外发布。'}</p>
         <fieldset disabled={pending || confirmingDiscard}>
-          {article && (
+          {article ? (
             <>
               <label htmlFor="publication-heading">
                 发布标题
                 <Input
-                  required={article}
+                  required
                   id="publication-heading"
                   maxLength={200}
                   value={fields.title}
@@ -106,7 +106,7 @@ export function PublicationDialog({
               <label htmlFor="publication-summary">
                 摘要
                 <Textarea
-                  required={article}
+                  required
                   id="publication-summary"
                   rows={5}
                   maxLength={600}
@@ -114,31 +114,35 @@ export function PublicationDialog({
                   onChange={(e) => onChange({ ...fields, summary: e.target.value })}
                 />
               </label>
+              <label htmlFor="publication-slug">
+                地址别名
+                <Input
+                  required
+                  id="publication-slug"
+                  maxLength={120}
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  aria-invalid={slugInvalid || undefined}
+                  aria-describedby={
+                    slugInvalid
+                      ? 'publication-slug-hint publication-error'
+                      : 'publication-slug-hint'
+                  }
+                  readOnly={addressLocked}
+                  value={fields.slug}
+                  onChange={(e) => onChange({ ...fields, slug: e.target.value })}
+                />
+              </label>
+              <small id="publication-slug-hint">
+                {addressLocked
+                  ? '已发布文章保留原地址，旧链接继续可用。'
+                  : '默认取英文标题前五个单词，以连字符连接。可使用小写字母、数字和连字符。'}
+              </small>
             </>
+          ) : (
+            <small id="publication-slug-hint">
+              确认后发布到帖子时间线，正文中的 #标签 会自动同步到标签目录。
+            </small>
           )}
-          <label htmlFor="publication-slug">
-            地址别名
-            <Input
-              required
-              id="publication-slug"
-              maxLength={120}
-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              aria-invalid={slugInvalid || undefined}
-              aria-describedby={
-                slugInvalid ? 'publication-slug-hint publication-error' : 'publication-slug-hint'
-              }
-              readOnly={addressLocked || !article}
-              value={fields.slug}
-              onChange={(e) => onChange({ ...fields, slug: e.target.value })}
-            />
-          </label>
-          <small id="publication-slug-hint">
-            {!article
-              ? '帖子地址自动随机生成，发布后保持不变。'
-              : addressLocked
-                ? '已发布文章保留原地址，旧链接继续可用。'
-                : '默认取英文标题前五个单词，以连字符连接。可使用小写字母、数字和连字符。'}
-          </small>
           {children}
         </fieldset>
         {error && (
