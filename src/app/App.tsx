@@ -815,20 +815,22 @@ function Studio({
               article={current.type === 'ARTICLE'}
               taxonomyBusy={taxonomyBusy > 0}
             >
-              <EditorTaxonomy
-                article={current.type === 'ARTICLE'}
-                category={publication.taxonomy.category}
-                categoryNames={categoryNames}
-                tags={publication.taxonomy.tags}
-                tagNames={tagNames}
-                tagInput={publication.taxonomy.tagInput}
-                busy={publication.pending || taxonomyBusy > 0 || agentLocked}
-                onCategory={publication.setCategory}
-                onCategoryCommit={publication.commitCategory}
-                onTagInput={publication.setTagInput}
-                onTagCommit={publication.commitTag}
-                onRemoveTag={publication.removeTag}
-              />
+              {current.type === 'ARTICLE' && (
+                <EditorTaxonomy
+                  article
+                  category={publication.taxonomy.category}
+                  categoryNames={categoryNames}
+                  tags={publication.taxonomy.tags}
+                  tagNames={tagNames}
+                  tagInput={publication.taxonomy.tagInput}
+                  busy={publication.pending || taxonomyBusy > 0 || agentLocked}
+                  onCategory={publication.setCategory}
+                  onCategoryCommit={publication.commitCategory}
+                  onTagInput={publication.setTagInput}
+                  onTagCommit={publication.commitTag}
+                  onRemoveTag={publication.removeTag}
+                />
+              )}
             </PublicationDialog>
           )}
           <section
@@ -850,7 +852,7 @@ function Studio({
                   <span>
                     {current.type === 'ARTICLE'
                       ? '直接编辑排版后的内容 · 粘贴图片会自动上传'
-                      : 'Markdown 文字内容 · 不支持图片'}
+                      : 'Markdown 文字内容 · 正文输入 #标签 · 不支持图片'}
                   </span>
                 </div>
                 <div className="editor-writing-area" ref={previewHost}>
