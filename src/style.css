@@ -318,7 +318,7 @@ a {
 .dashboard-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
   min-height: 44px;
 }
@@ -4532,6 +4532,15 @@ a {
   padding: 20px 24px;
 }
 
+@keyframes studio-view-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes studio-view-swap-in {
   from {
     opacity: 0;
@@ -4545,6 +4554,10 @@ a {
 
 .studio-view-swap {
   animation: studio-view-swap-in 200ms var(--studio-ease-out);
+}
+
+.shell > .studio-view-swap {
+  animation: studio-view-fade-in 180ms var(--studio-ease-out);
 }
 
 .studio-view-swap-fill,

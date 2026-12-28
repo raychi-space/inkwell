@@ -220,7 +220,12 @@ for (const width of [1280, 390, 320])
       ['采集来源', 'RSS 来源', '来源分页'],
       ['精选模型', '近7天环节用量', '模型用量分页'],
     ]) {
-      await page.getByRole('tab', { name: tab }).click()
+      if (tab === '精选模型') {
+        await page.getByRole('button', { name: 'Agent管理', exact: true }).click()
+        await page.getByRole('button', { name: '精选模型', exact: true }).click()
+      } else {
+        await page.getByRole('tab', { name: tab }).click()
+      }
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
       const pagination = page.getByRole('navigation', { name: pager })
       await expect(pagination).toBeVisible()
