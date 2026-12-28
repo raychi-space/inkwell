@@ -53,7 +53,7 @@ export function ReadingSettings({
     [onDirtyChange, onBusyChange],
   )
   const canDiscard = () =>
-    !pending && (!dirty || window.confirm('当前拾阅配置尚未保存，确定放弃修改吗？'))
+    !pending && (!dirty || window.confirm('当前精选配置尚未保存，确定放弃修改吗？'))
   const tabs = [
     ['dashboard', '运行看板'],
     ['sources', '采集来源'],
@@ -100,7 +100,7 @@ export function ReadingSettings({
   return (
     <main className="workspace studio-page management-page">
       <PageHeader
-        title="拾阅管理"
+        title="精选管理"
         actions={
           <>
             <Button
@@ -109,7 +109,7 @@ export function ReadingSettings({
               disabled={busy || pending}
               onClick={onOpenReadingModels}
             >
-              配置拾阅模型
+              配置精选模型
             </Button>
             <Button
               variant="secondary"
@@ -128,7 +128,7 @@ export function ReadingSettings({
             {error}
           </Feedback>
         )}
-        <div className="reading-tabs" role="tablist" aria-label="拾阅管理页签">
+        <div className="reading-tabs" role="tablist" aria-label="精选管理页签">
           {tabs.map(([key, label], index) => (
             <Button
               variant="secondary"
@@ -156,7 +156,7 @@ export function ReadingSettings({
           {!state ? (
             !error && (
               <p className="management-loading" role="status">
-                正在加载拾阅状态…
+                正在加载精选状态…
               </p>
             )
           ) : state.managementConfigured ? (

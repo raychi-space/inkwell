@@ -72,7 +72,7 @@ async function moveToContentWithoutPrompt(page: Page) {
 
 test('sidebar order and unified content states, drafts, and unpublished modifications', async ({ page }) => {
   await fixture(page)
-  await expect(page.locator('.studio-nav button')).toHaveText(['概览','内容管理','访问统计','拾阅管理','网站管理','助手管理','回收站','个人设置'])
+  await expect(page.locator('.studio-nav button')).toHaveText(['概览','内容管理','访问统计','精选管理','网站管理','助手管理','回收站','个人设置'])
   await page.getByRole('button', { name: '内容管理', exact: true }).click()
   await expect(page.locator('.content-row')).toHaveCount(2)
   await expect(page.locator('.content-row').first()).toContainText('有未发布修改')

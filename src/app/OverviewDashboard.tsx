@@ -183,14 +183,14 @@ export function OverviewDashboard({
           </section>
           <section className="dashboard-card overview-reading">
             <div className="overview-section-heading">
-              <h2>拾阅状态</h2>
+              <h2>精选状态</h2>
               <Button variant="secondary" onClick={onReading}>
-                拾阅管理 →
+                精选管理 →
               </Button>
             </div>
             {reading.failed && (
-              <Feedback tone="error" onRetry={reading.retry} retryLabel="重试拾阅状态">
-                拾阅状态暂时无法读取{reading.value ? '，仍显示上次结果。' : '。'}
+              <Feedback tone="error" onRetry={reading.retry} retryLabel="重试精选状态">
+                精选状态暂时无法读取{reading.value ? '，仍显示上次结果。' : '。'}
               </Feedback>
             )}
             {reading.value ? (
@@ -222,7 +222,7 @@ export function OverviewDashboard({
             ) : (
               !reading.failed && (
                 <p role="status">
-                  {reading.value === null ? '拾阅管理尚未配置' : '正在读取拾阅状态…'}
+                  {reading.value === null ? '精选管理尚未配置' : '正在读取精选状态…'}
                 </p>
               )
             )}

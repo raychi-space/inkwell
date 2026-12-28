@@ -138,7 +138,7 @@ test('independent failures and disabled or unconfigured features do not look lik
   })
   await expect(page.getByText('访问统计暂时无法读取')).toBeVisible()
   await expect(page.getByText('访问统计已关闭')).toBeVisible()
-  await expect(page.getByText('拾阅管理尚未配置')).toBeVisible()
+  await expect(page.getByText('精选管理尚未配置')).toBeVisible()
   await expect(page.locator('.overview-metrics section').first()).toContainText('—')
   await expect(page.locator('.overview-metrics')).toContainText('123')
   expect(methods.some((entry) => entry.includes('/aihot/dashboard'))).toBe(false)

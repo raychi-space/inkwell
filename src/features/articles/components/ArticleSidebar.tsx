@@ -42,7 +42,7 @@ export function ArticleSidebar(p: Props) {
     { id: 'overview', label: '概览', icon: 'overview', action: p.onOverview },
     { id: 'content', label: '内容管理', icon: 'content', action: p.onContent },
     { id: 'analytics', label: '访问统计', icon: 'analytics', action: p.onAnalytics },
-    { id: 'reading', label: '拾阅管理', icon: 'reading', action: p.onReading },
+    { id: 'reading', label: '精选管理', icon: 'reading', action: p.onReading },
     { id: 'settings', label: '网站管理', icon: 'settings', action: p.onSettings },
     { id: 'ai', label: '助手管理', icon: 'assistant', action: p.onAI },
     { id: 'trash', label: '回收站', icon: 'trash', action: p.onTrash },

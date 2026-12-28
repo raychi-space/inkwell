@@ -67,15 +67,15 @@ for (const width of [1440, 800, 680, 600, 560, 390, 320]) {
       }
     })
     const overview = await layout()
-    for (const name of ['访问统计', '内容管理', '个人设置', '回收站', '拾阅管理', '网站管理', '助手管理']) {
+    for (const name of ['访问统计', '内容管理', '个人设置', '回收站', '精选管理', '网站管理', '助手管理']) {
       await go(page, name)
       expect(await layout(), name).toEqual(overview)
-      if (name === '拾阅管理') {
+      if (name === '精选管理') {
         const header = await page.locator('.studio-head').boundingBox()
         const tabs = await page.getByRole('tablist').boundingBox()
         expect(Math.abs(tabs!.x - header!.x)).toBeLessThan(1)
       }
-      if ([1440, 390].includes(width) && ['内容管理', '拾阅管理', '网站管理', '助手管理', '个人设置', '访问统计', '回收站'].includes(name))
+      if ([1440, 390].includes(width) && ['内容管理', '精选管理', '网站管理', '助手管理', '个人设置', '访问统计', '回收站'].includes(name))
         await page.screenshot({ path: testInfo.outputPath(name + '.png') })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     }
@@ -167,12 +167,12 @@ test('switching sections reuses reads, keeps filters/pages and explicit refresh 
   await expect(page.getByText('站点设置已保存，访客刷新后即可看到。')).toBeVisible()
   await go(page, '内容管理')
   await expect.poll(contentReads).toBe(before + 2)
-  await go(page, '拾阅管理')
+  await go(page, '精选管理')
   await page.getByRole('tab', { name: '采集来源' }).click()
   await expect(page.locator('.reading-table')).toBeVisible()
   const count = reads.filter(path => path.includes('/aihot/sources?')).length
   await go(page, '概览')
-  await go(page, '拾阅管理')
+  await go(page, '精选管理')
   await expect(page.getByRole('tab', { name: '采集来源' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('.reading-table')).toBeVisible()
   expect(reads.filter(path => path.includes('/aihot/sources?'))).toHaveLength(count)
@@ -223,7 +223,7 @@ test('theme control stays at the header right on desktop and mobile across manag
       '内容管理',
       '个人设置',
       '回收站',
-      '拾阅管理',
+      '精选管理',
       '网站管理',
       '助手管理',
       '访问统计',

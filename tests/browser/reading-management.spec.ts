@@ -77,7 +77,7 @@ async function fixture(page: Page, missingModel = false, managed = false) {
   await installOverviewFixture(page)
   await page.goto('/')
   await waitForOverview(page)
-  await page.getByRole('button', { name: '拾阅管理', exact: true }).click()
+  await page.getByRole('button', { name: '精选管理', exact: true }).click()
   await expect(page.getByRole('heading', { name: '近 7 天采集与处理', exact: true })).toBeVisible()
   return {
     writes,
@@ -93,7 +93,7 @@ async function fixture(page: Page, missingModel = false, managed = false) {
 
 test('Agent Core bindings and actual-send limits are visible and read-only in Reading', async ({ page }) => {
   const f = await fixture(page, false, true)
-  await page.getByRole('button', { name: '配置拾阅模型', exact: true }).click()
+  await page.getByRole('button', { name: '配置精选模型', exact: true }).click()
   const row = page.getByRole('row').filter({ hasText: '精选预筛助手 · MiniMax-M4' })
   await expect(row.getByRole('combobox')).toBeDisabled()
   await expect(row.getByRole('button', { name: '由 Agent Core 管理' })).toBeDisabled()
@@ -113,7 +113,7 @@ test('refresh is read-only; task paging and configured model choices remain avai
     .getByRole('button', { name: '下一页' })
     .click()
   await expect(page.getByRole('navigation', { name: '任务分页' })).toContainText('2 / 2')
-  await page.getByRole('button', { name: '配置拾阅模型', exact: true }).click()
+  await page.getByRole('button', { name: '配置精选模型', exact: true }).click()
   const model = page.getByRole('combobox', { name: /模型 / }).first()
   await model.click()
   await expect(page.getByRole('option').locator('.select-value')).toHaveText([
@@ -164,11 +164,11 @@ test('unsaved sources survive cancelled navigation and mutations block filters a
   await expect(page.getByLabel('来源名称', { exact: true })).toBeDisabled()
   await expect(page.getByLabel('健康状态', { exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: '手动刷新', exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: '配置拾阅模型', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: '配置精选模型', exact: true })).toBeDisabled()
   await expect(page.getByRole('tab', { name: '采集来源' })).toHaveAttribute('aria-selected', 'true')
   f.release()
   await expect(page.getByText('来源已保存。', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '配置拾阅模型', exact: true }).click()
+  await page.getByRole('button', { name: '配置精选模型', exact: true }).click()
   await expect(page.getByRole('heading', { name: '各环节模型' })).toBeVisible()
   expect(f.writes).toHaveLength(1)
 })
@@ -177,7 +177,7 @@ test('saving one setting retains other model and budget drafts; confirmed refres
   page,
 }) => {
   await fixture(page)
-  await page.getByRole('button', { name: '配置拾阅模型', exact: true }).click()
+  await page.getByRole('button', { name: '配置精选模型', exact: true }).click()
   const models = page.getByRole('combobox', { name: /模型 / })
   await models.nth(0).click()
   await page.getByRole('option', {name:'deepseek-flash',exact:true}).click()
@@ -209,7 +209,7 @@ for (const width of [1280, 390, 320])
       ['采集来源', 'RSS 来源', '来源分页'],
       ['模型与限额', '近7天环节用量', '模型用量分页'],
     ]) {
-      if (tab === '模型与限额') await page.getByRole('button', { name: '配置拾阅模型', exact: true }).click()
+      if (tab === '模型与限额') await page.getByRole('button', { name: '配置精选模型', exact: true }).click()
       else await page.getByRole('tab', { name: tab }).click()
       await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible()
       const pagination = page.getByRole('navigation', { name: pager })
@@ -238,7 +238,7 @@ for (const width of [1280, 390, 320])
 
 test('model selector skips unavailable choices with keyboard and closes without changing drafts', async ({ page }) => {
   await fixture(page, true)
-  await page.getByRole('button', { name: '配置拾阅模型', exact: true }).click()
+  await page.getByRole('button', { name: '配置精选模型', exact: true }).click()
   const model = page.getByRole('combobox', { name: /模型 / }).first()
   await model.focus()
   await page.keyboard.press('Enter')

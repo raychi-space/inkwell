@@ -44,7 +44,7 @@ export function AssistantManagement(p: Props) {
       {(
         [
           ['writing', '写作助手'],
-          ['reading', '拾阅模型'],
+          ['reading', '精选模型'],
         ] as const
       ).map(([key, label]) => (
         <Button
@@ -93,11 +93,11 @@ export function AssistantManagement(p: Props) {
             {notice}
           </Feedback>
         ) : configured === null ? (
-          <p>正在加载拾阅配置…</p>
+          <p>正在加载精选配置…</p>
         ) : configured ? (
           <ReadingModels refresh={revision} onDirty={p.onDirtyChange} onBusy={p.onBusyChange} />
         ) : (
-          <p role="status">拾阅模型管理尚未配置。</p>
+          <p role="status">精选模型管理尚未配置。</p>
         )}
       </div>
     </main>
