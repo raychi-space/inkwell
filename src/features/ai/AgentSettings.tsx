@@ -141,7 +141,7 @@ export function AgentSettings({
 
   return (
     <main className="workspace studio-page management-page">
-      <PageHeader title="助手管理" />
+      <PageHeader title="Agent管理" />
       {navigation}
       <ViewSwap swapKey="writing" className="studio-view-swap-fill">
         {notice && <Feedback>{notice}</Feedback>}
@@ -268,7 +268,7 @@ export function AgentSettings({
                       />
                     </div>
                     {!reading && !readError && !allProviders.length && (
-                      <p className="settings-help">请先到网站管理最下方添加模型服务商。</p>
+                      <p className="settings-help">请先在「模型服务商」页签添加模型服务商。</p>
                     )}
                     <label>
                       身份与写作提示词

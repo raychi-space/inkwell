@@ -11,6 +11,7 @@ import { ViewSwap } from '../../shared/ui/ViewSwap'
 import { readingIntegration, type ReadingIntegration } from './api'
 import { ReadingDashboard } from './ReadingDashboard'
 import { ReadingSources } from './ReadingSources'
+import { ReadingModels } from './ReadingModels'
 
 const time = (value: string | null) =>
   value
@@ -18,11 +19,9 @@ const time = (value: string | null) =>
     : '暂无'
 
 export function ReadingSettings({
-  onOpenReadingModels,
   onDirtyChange,
   onBusyChange,
 }: {
-  onOpenReadingModels: () => void
   onDirtyChange?: (value: boolean) => void
   onBusyChange?: (value: boolean) => void
 }) {
@@ -31,7 +30,11 @@ export function ReadingSettings({
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false),
     [pending, setPending] = useState(false)
-  const [tab, setTab] = useSessionState<'dashboard' | 'sources'>('reading.tab', 'dashboard')
+  const [storedTab, setTab] = useSessionState<'overview' | 'sources' | 'models'>(
+    'reading.tab',
+    'overview',
+  )
+  const tab = storedTab === 'sources' || storedTab === 'models' ? storedTab : 'overview'
   const [revision, setRevision] = useState(0)
   const markDirty = useCallback(
     (value: boolean) => {
@@ -57,8 +60,9 @@ export function ReadingSettings({
   const canDiscard = () =>
     !pending && (!dirty || window.confirm('当前精选配置尚未保存，确定放弃修改吗？'))
   const tabs = [
-    { value: 'dashboard', label: '运行看板' },
+    { value: 'overview', label: '概览' },
     { value: 'sources', label: '采集来源' },
+    { value: 'models', label: '精选模型' },
   ] as const
   function chooseTab(value: typeof tab) {
     if (value === tab) return true
@@ -99,29 +103,21 @@ export function ReadingSettings({
     }
   }
 
+  const configured = Boolean(state?.mode === 'aihot' && state?.managementConfigured)
+
   return (
     <main className="workspace studio-page management-page">
       <PageHeader
         title="精选管理"
         actions={
-          <>
-            <Button
-              variant="secondary"
-              className="secondary-button"
-              disabled={busy || pending}
-              onClick={onOpenReadingModels}
-            >
-              配置精选模型
-            </Button>
-            <Button
-              variant="secondary"
-              className="secondary-button"
-              disabled={busy || pending}
-              onClick={() => void refresh()}
-            >
-              {busy ? '正在查询…' : state?.managementConfigured ? '手动刷新' : '刷新状态'}
-            </Button>
-          </>
+          <Button
+            variant="secondary"
+            className="secondary-button"
+            disabled={busy || pending}
+            onClick={() => void refresh()}
+          >
+            {busy ? '正在查询…' : configured ? '手动刷新' : '刷新状态'}
+          </Button>
         }
       />
       <Tabs
@@ -147,11 +143,13 @@ export function ReadingSettings({
                   正在加载精选状态…
                 </p>
               )
-            ) : state.managementConfigured ? (
-              tab === 'dashboard' ? (
+            ) : configured ? (
+              tab === 'overview' ? (
                 <ReadingDashboard refresh={revision} />
-              ) : (
+              ) : tab === 'sources' ? (
                 <ReadingSources refresh={revision} onDirty={markDirty} onBusy={markBusy} />
+              ) : (
+                <ReadingModels refresh={revision} onDirty={markDirty} onBusy={markBusy} />
               )
             ) : (
               <Card>

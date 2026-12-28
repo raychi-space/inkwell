@@ -16,7 +16,6 @@ import {
 } from '../features/articles'
 import { categories, tags, addCategory } from '../features/taxonomy'
 import { SettingsEditor, getSettings, type SiteSettings } from '../features/settings'
-import { ProviderSettings } from '../features/ai/ProviderSettings'
 import { AssistantManagement } from './AssistantManagement'
 import { PersonalSettings } from './PersonalSettings'
 import { ContentManagement } from './ContentManagement'
@@ -67,49 +66,6 @@ export default function App() {
   )
 }
 
-function SettingsWorkspace({
-  initialValue,
-  onLoaded,
-  onSaved,
-  onDirtyChange,
-  onBusyChange,
-}: {
-  initialValue: SiteSettings | null
-  onLoaded: (value: SiteSettings) => void
-  onSaved: (value: SiteSettings) => void
-  onDirtyChange: (dirty: boolean) => void
-  onBusyChange: (busy: boolean) => void
-}) {
-  const [siteDirty, setSiteDirty] = useState(false)
-  const [providerDirty, setProviderDirty] = useState(false)
-  const [siteBusy, setSiteBusy] = useState(false)
-  const [providerBusy, setProviderBusy] = useState(false)
-  useEffect(() => {
-    onDirtyChange(siteDirty || providerDirty)
-  }, [onDirtyChange, providerDirty, siteDirty])
-  useEffect(() => {
-    onBusyChange(siteBusy || providerBusy)
-  }, [onBusyChange, providerBusy, siteBusy])
-  useEffect(() => {
-    return () => {
-      onDirtyChange(false)
-      onBusyChange(false)
-    }
-  }, [onBusyChange, onDirtyChange])
-  return (
-    <SettingsEditor
-      providers={
-        <ProviderSettings onDirtyChange={setProviderDirty} onBusyChange={setProviderBusy} />
-      }
-      initialValue={initialValue}
-      onLoaded={onLoaded}
-      onSaved={onSaved}
-      onDirtyChange={setSiteDirty}
-      onBusyChange={setSiteBusy}
-    />
-  )
-}
-
 function Studio({
   session,
   onSessionEnd,
@@ -142,7 +98,7 @@ function Studio({
   const [view, setView] = useState<
     'overview' | 'content' | 'settings' | 'reading' | 'ai' | 'personal' | 'analytics' | 'trash'
   >('overview')
-  const [assistantTab, setAssistantTab] = useState<'writing' | 'reading'>('writing')
+  const [assistantTab, setAssistantTab] = useState<'writing' | 'providers'>('writing')
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
   const [body, setBody] = useState('')
@@ -533,7 +489,7 @@ function Studio({
     setNotice('')
   }
 
-  async function showAssistants(tab: 'writing' | 'reading' = 'writing') {
+  async function showAssistants(tab: 'writing' | 'providers' = 'writing') {
     if (!(await checkSession()) || !canLeave()) return
     setCurrent(null)
     setDirty(false)
@@ -631,13 +587,9 @@ function Studio({
             onBusyChange={setManagementBusy}
           />
         ) : view === 'reading' ? (
-          <ReadingSettings
-            onOpenReadingModels={() => void showAssistants('reading')}
-            onDirtyChange={setManagementDirty}
-            onBusyChange={setManagementBusy}
-          />
+          <ReadingSettings onDirtyChange={setManagementDirty} onBusyChange={setManagementBusy} />
         ) : view === 'settings' ? (
-          <SettingsWorkspace
+          <SettingsEditor
             initialValue={siteSettings}
             onLoaded={rememberSettings}
             onSaved={rememberSettings}

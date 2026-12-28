@@ -8,7 +8,6 @@ import { getSettings, saveSettings } from '../api'
 import type { HomepageProject, SiteLink, SiteSettings, SocialAccount } from '../types'
 import { errorMessage } from '../../../shared/lib/errors'
 import { PageHeader } from '../../../shared/ui/PageHeader'
-import type { ReactNode } from 'react'
 import {
   FooterPreviewSlice,
   HeroPreviewSlice,
@@ -264,9 +263,7 @@ export function SettingsEditor({
   onSaved,
   onDirtyChange,
   onBusyChange,
-  providers,
 }: {
-  providers?: ReactNode
   initialValue: SiteSettings | null
   onLoaded: (value: SiteSettings) => void
   onSaved: (value: SiteSettings) => void
@@ -522,7 +519,6 @@ export function SettingsEditor({
             </SettingsPreviewRow>
           </fieldset>
         )}
-        {value && providers}
       </div>
     </main>
   )
