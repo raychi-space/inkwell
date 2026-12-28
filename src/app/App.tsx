@@ -98,7 +98,7 @@ function Studio({
   const [view, setView] = useState<
     'overview' | 'content' | 'settings' | 'reading' | 'ai' | 'personal' | 'analytics' | 'trash'
   >('overview')
-  const [assistantTab, setAssistantTab] = useState<'writing' | 'providers'>('writing')
+  const [assistantTab, setAssistantTab] = useState<'writing' | 'providers' | 'reading'>('writing')
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
   const [body, setBody] = useState('')
@@ -489,7 +489,7 @@ function Studio({
     setNotice('')
   }
 
-  async function showAssistants(tab: 'writing' | 'providers' = 'writing') {
+  async function showAssistants(tab: 'writing' | 'providers' | 'reading' = 'writing') {
     if (!(await checkSession()) || !canLeave()) return
     setCurrent(null)
     setDirty(false)

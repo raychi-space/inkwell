@@ -11,7 +11,6 @@ import { ViewSwap } from '../../shared/ui/ViewSwap'
 import { readingIntegration, type ReadingIntegration } from './api'
 import { ReadingDashboard } from './ReadingDashboard'
 import { ReadingSources } from './ReadingSources'
-import { ReadingModels } from './ReadingModels'
 
 const time = (value: string | null) =>
   value
@@ -30,11 +29,8 @@ export function ReadingSettings({
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(false),
     [pending, setPending] = useState(false)
-  const [storedTab, setTab] = useSessionState<'overview' | 'sources' | 'models'>(
-    'reading.tab',
-    'overview',
-  )
-  const tab = storedTab === 'sources' || storedTab === 'models' ? storedTab : 'overview'
+  const [storedTab, setTab] = useSessionState<'overview' | 'sources'>('reading.tab', 'overview')
+  const tab = storedTab === 'sources' ? 'sources' : 'overview'
   const [revision, setRevision] = useState(0)
   const markDirty = useCallback(
     (value: boolean) => {
@@ -62,7 +58,6 @@ export function ReadingSettings({
   const tabs = [
     { value: 'overview', label: '概览' },
     { value: 'sources', label: '采集来源' },
-    { value: 'models', label: '精选模型' },
   ] as const
   function chooseTab(value: typeof tab) {
     if (value === tab) return true
@@ -146,10 +141,8 @@ export function ReadingSettings({
             ) : configured ? (
               tab === 'overview' ? (
                 <ReadingDashboard refresh={revision} />
-              ) : tab === 'sources' ? (
-                <ReadingSources refresh={revision} onDirty={markDirty} onBusy={markBusy} />
               ) : (
-                <ReadingModels refresh={revision} onDirty={markDirty} onBusy={markBusy} />
+                <ReadingSources refresh={revision} onDirty={markDirty} onBusy={markBusy} />
               )
             ) : (
               <Card>
