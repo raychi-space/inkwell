@@ -4,32 +4,19 @@ import { Input } from '../../../shared/ui/Input'
 import { Checkbox } from '../../../shared/ui/Checkbox'
 import { Button } from '../../../shared/ui/Button'
 import { useEffect, useId, useRef, useState } from 'react'
-import {
-  siGithub,
-  siX,
-  siBilibili,
-  siYoutube,
-  siZhihu,
-  siJuejin,
-  siXiaohongshu,
-  siMastodon,
-} from 'simple-icons'
 import { getSettings, saveSettings } from '../api'
 import type { HomepageProject, SiteLink, SiteSettings, SocialAccount } from '../types'
 import { errorMessage } from '../../../shared/lib/errors'
 import { PageHeader } from '../../../shared/ui/PageHeader'
 import type { ReactNode } from 'react'
-
-const socialPlatforms = [
-  { id: 'github', name: 'GitHub', path: siGithub.path },
-  { id: 'x', name: 'X', path: siX.path },
-  { id: 'bilibili', name: '哔哩哔哩', path: siBilibili.path },
-  { id: 'youtube', name: 'YouTube', path: siYoutube.path },
-  { id: 'zhihu', name: '知乎', path: siZhihu.path },
-  { id: 'juejin', name: '掘金', path: siJuejin.path },
-  { id: 'xiaohongshu', name: '小红书', path: siXiaohongshu.path },
-  { id: 'mastodon', name: 'Mastodon', path: siMastodon.path },
-] as const
+import {
+  FooterPreviewSlice,
+  HeroPreviewSlice,
+  ProjectsPreviewSlice,
+  SettingsPreviewRow,
+  SocialPreviewSlice,
+  socialPlatforms,
+} from './SitePreviewSlices'
 
 const socialHrefPattern = /^https?:\/\/[^\s]+$/i
 const socialHrefError = '请填写以 http:// 或 https:// 开头的完整链接。'
@@ -427,70 +414,112 @@ export function SettingsEditor({
             className="dashboard-card settings-page settings-editor-fields"
             aria-label="站点设置"
           >
-            <div className="fields">
-              <label>
-                站名
-                <Input
-                  value={value.siteName}
-                  onChange={(e) => change({ ...value, siteName: e.target.value })}
+            <SettingsPreviewRow
+              previewLabel="公开站 · 顶栏与首页首屏"
+              preview={
+                <HeroPreviewSlice
+                  siteName={value.siteName}
+                  intro={value.intro}
+                  focus={value.homepage.focus}
+                  avatarUrl={value.avatarUrl}
                 />
-              </label>
-              <label>
-                简短介绍
-                <Textarea
-                  rows={3}
-                  value={value.intro}
-                  onChange={(e) => change({ ...value, intro: e.target.value })}
-                />
-              </label>
-            </div>
-            <fieldset className="settings-group">
-              <legend>首页个人介绍</legend>
-              <p className="settings-help">首页姓名使用站名；介绍和下方外部链接在本页修改。</p>
-              <label className="settings-single-field">
-                当前关注方向
-                <Input
-                  maxLength={160}
-                  value={value.homepage.focus}
-                  onChange={(e) =>
-                    change({ ...value, homepage: { ...value.homepage, focus: e.target.value } })
-                  }
-                />
-              </label>
-            </fieldset>
-            <ProjectEditor
-              projects={value.homepage.projects}
-              onChange={(projects) =>
-                change({ ...value, homepage: { ...value.homepage, projects } })
               }
-            />
-            <fieldset className="settings-group">
-              <legend>最近在做 · 说明</legend>
-              <label className="settings-single-field">
-                区块引言
-                <Input
-                  maxLength={240}
-                  value={value.projectIntro}
-                  onChange={(e) => change({ ...value, projectIntro: e.target.value })}
+            >
+              <div className="fields">
+                <label>
+                  站名
+                  <Input
+                    value={value.siteName}
+                    onChange={(e) => change({ ...value, siteName: e.target.value })}
+                  />
+                </label>
+                <label>
+                  简短介绍
+                  <Textarea
+                    rows={3}
+                    value={value.intro}
+                    onChange={(e) => change({ ...value, intro: e.target.value })}
+                  />
+                </label>
+              </div>
+              <fieldset className="settings-group">
+                <legend>首页个人介绍</legend>
+                <p className="settings-help">首页姓名使用站名；介绍和下方外部链接在本页修改。</p>
+                <label className="settings-single-field">
+                  当前关注方向
+                  <Input
+                    maxLength={160}
+                    value={value.homepage.focus}
+                    onChange={(e) =>
+                      change({ ...value, homepage: { ...value.homepage, focus: e.target.value } })
+                    }
+                  />
+                </label>
+              </fieldset>
+            </SettingsPreviewRow>
+
+            <SettingsPreviewRow
+              previewLabel="公开站 · 首页最近在做"
+              preview={
+                <ProjectsPreviewSlice
+                  projectIntro={value.projectIntro}
+                  projects={value.homepage.projects}
                 />
-              </label>
-            </fieldset>
-            <LinkEditor
-              title="联系方式"
-              links={value.contacts}
-              onChange={(contacts) => change({ ...value, contacts })}
-            />
-            <SocialAccountsEditor
-              accounts={value.socialAccounts}
-              invalid={attempted ? invalidSocialPlatforms(value.socialAccounts) : []}
-              idPrefix={socialIdPrefix}
-              onChange={(socialAccounts) => change({ ...value, socialAccounts })}
-            />
-            <LinkEditor
-              title="其他外部链接"
-              links={value.accounts}
-              onChange={(accounts) => change({ ...value, accounts })}
-            />
+              }
+            >
+              <fieldset className="settings-group">
+                <legend>最近在做 · 说明</legend>
+                <label className="settings-single-field">
+                  区块引言
+                  <Input
+                    maxLength={240}
+                    value={value.projectIntro}
+                    onChange={(e) => change({ ...value, projectIntro: e.target.value })}
+                  />
+                </label>
+              </fieldset>
+              <ProjectEditor
+                projects={value.homepage.projects}
+                onChange={(projects) =>
+                  change({ ...value, homepage: { ...value.homepage, projects } })
+                }
+              />
+            </SettingsPreviewRow>
+
+            <SettingsPreviewRow
+              previewLabel="公开站 · 外部账户图标"
+              preview={<SocialPreviewSlice accounts={value.socialAccounts} />}
+            >
+              <SocialAccountsEditor
+                accounts={value.socialAccounts}
+                invalid={attempted ? invalidSocialPlatforms(value.socialAccounts) : []}
+                idPrefix={socialIdPrefix}
+                onChange={(socialAccounts) => change({ ...value, socialAccounts })}
+              />
+            </SettingsPreviewRow>
+
+            <SettingsPreviewRow
+              previewLabel="公开站 · 页脚与外链"
+              preview={
+                <FooterPreviewSlice
+                  siteName={value.siteName}
+                  contacts={value.contacts}
+                  accounts={value.accounts}
+                  socialAccounts={value.socialAccounts}
+                />
+              }
+            >
+              <LinkEditor
+                title="联系方式"
+                links={value.contacts}
+                onChange={(contacts) => change({ ...value, contacts })}
+              />
+              <LinkEditor
+                title="其他外部链接"
+                links={value.accounts}
+                onChange={(accounts) => change({ ...value, accounts })}
+              />
+            </SettingsPreviewRow>
           </fieldset>
         )}
         {value && providers}
