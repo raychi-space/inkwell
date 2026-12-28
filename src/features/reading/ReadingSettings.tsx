@@ -6,6 +6,8 @@ import { errorMessage } from '../../shared/lib/errors'
 import { Feedback } from '../../shared/ui/Feedback'
 import { PageHeader } from '../../shared/ui/PageHeader'
 import { Card, CardHead } from '../../shared/ui/Card'
+import { Tabs } from '../../shared/ui/Tabs'
+import { ViewSwap } from '../../shared/ui/ViewSwap'
 import { readingIntegration, type ReadingIntegration } from './api'
 import { ReadingDashboard } from './ReadingDashboard'
 import { ReadingSources } from './ReadingSources'
@@ -55,8 +57,8 @@ export function ReadingSettings({
   const canDiscard = () =>
     !pending && (!dirty || window.confirm('当前精选配置尚未保存，确定放弃修改吗？'))
   const tabs = [
-    ['dashboard', '运行看板'],
-    ['sources', '采集来源'],
+    { value: 'dashboard', label: '运行看板' },
+    { value: 'sources', label: '采集来源' },
   ] as const
   function chooseTab(value: typeof tab) {
     if (value === tab) return true
@@ -122,74 +124,61 @@ export function ReadingSettings({
           </>
         }
       />
+      <Tabs
+        semantic="tablist"
+        label="精选管理页签"
+        items={tabs}
+        value={tab}
+        idPrefix="reading-tab-"
+        panelId="reading-tabpanel"
+        onChange={chooseTab}
+      />
       <div className="management-scroll reading-management">
         {error && (
           <Feedback tone="error" onRetry={() => void refresh()} busy={pending || busy}>
             {error}
           </Feedback>
         )}
-        <div className="reading-tabs" role="tablist" aria-label="精选管理页签">
-          {tabs.map(([key, label], index) => (
-            <Button
-              variant="secondary"
-              key={key}
-              id={'reading-tab-' + key}
-              role="tab"
-              type="button"
-              aria-selected={tab === key}
-              aria-controls="reading-tabpanel"
-              tabIndex={tab === key ? 0 : -1}
-              onClick={() => chooseTab(key)}
-              onKeyDown={(event) => {
-                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
-                event.preventDefault()
-                const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : (index + 1) % 2
-                if (chooseTab(tabs[next][0]))
-                  document.getElementById('reading-tab-' + tabs[next][0])?.focus()
-              }}
-            >
-              {label}
-            </Button>
-          ))}
-        </div>
-        <div id="reading-tabpanel" role="tabpanel" aria-labelledby={'reading-tab-' + tab}>
-          {!state ? (
-            !error && (
-              <p className="management-loading" role="status">
-                正在加载精选状态…
-              </p>
-            )
-          ) : state.managementConfigured ? (
-            tab === 'dashboard' ? (
-              <ReadingDashboard refresh={revision} />
+        <ViewSwap swapKey={tab}>
+          <div id="reading-tabpanel" role="tabpanel" aria-labelledby={'reading-tab-' + tab}>
+            {!state ? (
+              !error && (
+                <p className="management-loading" role="status">
+                  正在加载精选状态…
+                </p>
+              )
+            ) : state.managementConfigured ? (
+              tab === 'dashboard' ? (
+                <ReadingDashboard refresh={revision} />
+              ) : (
+                <ReadingSources refresh={revision} onDirty={markDirty} onBusy={markBusy} />
+              )
             ) : (
-              <ReadingSources refresh={revision} onDirty={markDirty} onBusy={markBusy} />
-            )
-          ) : (
-            <Card>
-              <CardHead
-                eyebrow="AIHOT"
-                title="内容服务"
-                aside={<span role="status">{state.connected ? '连接正常' : '暂时无法连接'}</span>}
-              />
-              <p role="status">管理接口尚未配置。</p>
-              <dl className="reading-integration-status">
-                <div>
-                  <dt>最近内容更新</dt>
-                  <dd>{time(state.updatedAt)}</dd>
-                </div>
-                <div>
-                  <dt>最近检查</dt>
-                  <dd>{time(state.checkedAt)}</dd>
-                </div>
-                <div>
-                  <dt>最近连接成功</dt>
-                  <dd>{time(state.lastSuccessAt)}</dd>
-                </div>
-              </dl>
-            </Card>
-          )}
-        </div>
+              <Card>
+                <CardHead
+                  eyebrow="AIHOT"
+                  title="内容服务"
+                  aside={<span role="status">{state.connected ? '连接正常' : '暂时无法连接'}</span>}
+                />
+                <p role="status">管理接口尚未配置。</p>
+                <dl className="reading-integration-status">
+                  <div>
+                    <dt>最近内容更新</dt>
+                    <dd>{time(state.updatedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>最近检查</dt>
+                    <dd>{time(state.checkedAt)}</dd>
+                  </div>
+                  <div>
+                    <dt>最近连接成功</dt>
+                    <dd>{time(state.lastSuccessAt)}</dd>
+                  </div>
+                </dl>
+              </Card>
+            )}
+          </div>
+        </ViewSwap>
       </div>
     </main>
   )

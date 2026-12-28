@@ -11,6 +11,7 @@ import { Select } from '../../../shared/ui/Select'
 import { Card } from '../../../shared/ui/Card'
 import { EmptyState } from '../../../shared/ui/EmptyState'
 import { PageHeader } from '../../../shared/ui/PageHeader'
+import { ViewSwap } from '../../../shared/ui/ViewSwap'
 import type { Article } from '../types'
 
 type Props = {
@@ -193,174 +194,181 @@ export function ContentDashboard({
         }
       />
       {navigation}
-      {notice && (
-        <p className="notice dashboard-notice" role="status">
-          {notice}
-        </p>
-      )}
-      <div className="studio-grid dashboard-grid">
-        <Card className="recent-card" aria-labelledby="recent-title">
-          <div className="card-head">
-            <h2 className="list-results-heading" id="recent-title" ref={listHeading} tabIndex={-1}>
-              {result
-                ? `${result.total} ${applied?.type === 'ARTICLE' ? '篇文章' : applied?.type === 'POST' ? '条帖子' : '条内容'}`
-                : '内容列表'}
-              {loading && (
-                <span className="content-loading-icon" role="status" aria-label="正在加载内容" />
-              )}
-            </h2>
-            {result && (
-              <details className="list-stats" ref={statsPanel} onKeyDown={closeDisclosure}>
-                <summary>本页统计</summary>
-                <dl className="list-stats-body stats-list">
-                  <div>
-                    <dt>本页正文总字数</dt>
-                    <dd>{words.toLocaleString('zh-CN')}</dd>
-                  </div>
-                  <div>
-                    <dt>本页文章</dt>
-                    <dd>{counts.ARTICLE}</dd>
-                  </div>
-                  <div>
-                    <dt>本页帖子</dt>
-                    <dd>{counts.POST}</dd>
-                  </div>
-                </dl>
-              </details>
-            )}
-          </div>
-          <div className="content-filters">
-            <Select
-              label="类型"
-              hideLabel
-              value={type}
-              onChange={changeFilter(setType)}
-              options={[
-                { value: 'all', label: '全部类型' },
-                { value: 'ARTICLE', label: '文章' },
-                { value: 'POST', label: '帖子' },
-              ]}
-            />
-            <div className="list-desktop-filter">{statusAndSort}</div>
-            <details className="list-filters-more" ref={filterPanel} onKeyDown={closeDisclosure}>
-              <summary>
-                <span className="list-desktop-summary">
-                  {extra.length ? extra.join(' · ') : '更多筛选'}
-                </span>
-                <span className="list-mobile-summary">
-                  {mobileExtra.length ? mobileExtra.join(' · ') : '筛选与排序'}
-                </span>
-              </summary>
-              <div className="list-filters-popover">
-                <div className="list-mobile-filter">{statusAndSort}</div>
-                <Select
-                  label="分类"
-                  value={category}
-                  onChange={changeFilter(setCategory)}
-                  options={[
-                    { value: 'all', label: '全部分类' },
-                    ...categories.map((name) => ({ value: name, label: name })),
-                  ]}
-                />
-                <Select
-                  label="标签"
-                  value={tag}
-                  onChange={changeFilter(setTag)}
-                  options={[
-                    { value: 'all', label: '全部标签' },
-                    ...tags.map((name) => ({ value: name, label: name })),
-                  ]}
-                />
-                {hasFilters && <Button onClick={resetFilters}>清除筛选</Button>}
-              </div>
-            </details>
-          </div>
-          {error && (
-            <Feedback tone="error" onRetry={refresh}>
-              <span>{error}</span>
-              {result && applied && (
-                <span>
-                  仍显示上次结果：{describeFilters(applied)}，第 {result.page} 页。
-                </span>
-              )}
-            </Feedback>
-          )}
-          {loading && result && applied && (
-            <p className="content-query-status" role="status">
-              正在更新，仍显示上次结果：{describeFilters(applied)}，第 {result.page} 页。
-            </p>
-          )}
-          <div className="content-column-labels" aria-hidden="true">
-            <span>标题</span>
-            <span>发布状态</span>
-            <span>更新时间</span>
-          </div>
-          <div className="content-list" tabIndex={0} aria-busy={loading} aria-label="内容列表">
-            {scopedArticles.length ? (
-              scopedArticles.map((article) => (
-                <Button
-                  variant="unstyled"
-                  className="content-row"
-                  id={'content-row-' + article.id}
-                  key={article.id}
-                  onClick={() => onOpen(article.id)}
-                >
-                  <span className="content-row-main">
-                    <span className="content-title">
-                      {article.title ||
-                        article.bodyMarkdown
-                          .replace(/[#*_`~>]/g, '')
-                          .trim()
-                          .slice(0, 42) ||
-                        `未命名${typeNames[article.type]}`}
-                    </span>
-                    <span className="content-meta">
-                      <span>{typeNames[article.type]}</span>
-                      {article.type === 'ARTICLE' && (
-                        <>
-                          <span>·</span>
-                          <span>{article.category ?? '未分类'}</span>
-                        </>
-                      )}
-                      {article.tags.length > 0 && <span>· {article.tags.join('、')}</span>}
-                    </span>
-                  </span>
-                  <span className="content-row-side">
-                    <span
-                      className={`status-pill ${article.status === 'PUBLISHED' ? 'published' : ''}`}
-                    >
-                      {article.status === 'PUBLISHED' ? '已发布' : '草稿'}
-                    </span>
-                    {article.status === 'PUBLISHED' && article.hasUnpublishedChanges && (
-                      <span className="status-pill">有未发布修改</span>
-                    )}
-                  </span>
-                  <time dateTime={article.updatedAt}>
-                    {new Date(article.updatedAt).toLocaleDateString('zh-CN')}
-                  </time>
-                </Button>
-              ))
-            ) : !loading && !error ? (
-              <>
-                <EmptyState title={hasFilters ? '没有符合条件的内容' : '还没有内容'} />
-                {hasFilters && (
-                  <Button className="content-reset" onClick={resetFilters}>
-                    清除筛选
-                  </Button>
+      <ViewSwap swapKey="contents" className="studio-view-swap-fill">
+        {notice && (
+          <p className="notice dashboard-notice" role="status">
+            {notice}
+          </p>
+        )}
+        <div className="studio-grid dashboard-grid">
+          <Card className="recent-card" aria-labelledby="recent-title">
+            <div className="card-head">
+              <h2
+                className="list-results-heading"
+                id="recent-title"
+                ref={listHeading}
+                tabIndex={-1}
+              >
+                {result
+                  ? `${result.total} ${applied?.type === 'ARTICLE' ? '篇文章' : applied?.type === 'POST' ? '条帖子' : '条内容'}`
+                  : '内容列表'}
+                {loading && (
+                  <span className="content-loading-icon" role="status" aria-label="正在加载内容" />
                 )}
-              </>
-            ) : null}
-          </div>
-          {result && (
-            <Pagination
-              {...result}
-              busy={loading || !!error}
-              onPage={setPage}
-              label="管理内容分页"
-            />
-          )}
-        </Card>
-      </div>
+              </h2>
+              {result && (
+                <details className="list-stats" ref={statsPanel} onKeyDown={closeDisclosure}>
+                  <summary>本页统计</summary>
+                  <dl className="list-stats-body stats-list">
+                    <div>
+                      <dt>本页正文总字数</dt>
+                      <dd>{words.toLocaleString('zh-CN')}</dd>
+                    </div>
+                    <div>
+                      <dt>本页文章</dt>
+                      <dd>{counts.ARTICLE}</dd>
+                    </div>
+                    <div>
+                      <dt>本页帖子</dt>
+                      <dd>{counts.POST}</dd>
+                    </div>
+                  </dl>
+                </details>
+              )}
+            </div>
+            <div className="content-filters">
+              <Select
+                label="类型"
+                hideLabel
+                value={type}
+                onChange={changeFilter(setType)}
+                options={[
+                  { value: 'all', label: '全部类型' },
+                  { value: 'ARTICLE', label: '文章' },
+                  { value: 'POST', label: '帖子' },
+                ]}
+              />
+              <div className="list-desktop-filter">{statusAndSort}</div>
+              <details className="list-filters-more" ref={filterPanel} onKeyDown={closeDisclosure}>
+                <summary>
+                  <span className="list-desktop-summary">
+                    {extra.length ? extra.join(' · ') : '更多筛选'}
+                  </span>
+                  <span className="list-mobile-summary">
+                    {mobileExtra.length ? mobileExtra.join(' · ') : '筛选与排序'}
+                  </span>
+                </summary>
+                <div className="list-filters-popover">
+                  <div className="list-mobile-filter">{statusAndSort}</div>
+                  <Select
+                    label="分类"
+                    value={category}
+                    onChange={changeFilter(setCategory)}
+                    options={[
+                      { value: 'all', label: '全部分类' },
+                      ...categories.map((name) => ({ value: name, label: name })),
+                    ]}
+                  />
+                  <Select
+                    label="标签"
+                    value={tag}
+                    onChange={changeFilter(setTag)}
+                    options={[
+                      { value: 'all', label: '全部标签' },
+                      ...tags.map((name) => ({ value: name, label: name })),
+                    ]}
+                  />
+                  {hasFilters && <Button onClick={resetFilters}>清除筛选</Button>}
+                </div>
+              </details>
+            </div>
+            {error && (
+              <Feedback tone="error" onRetry={refresh}>
+                <span>{error}</span>
+                {result && applied && (
+                  <span>
+                    仍显示上次结果：{describeFilters(applied)}，第 {result.page} 页。
+                  </span>
+                )}
+              </Feedback>
+            )}
+            {loading && result && applied && (
+              <p className="content-query-status" role="status">
+                正在更新，仍显示上次结果：{describeFilters(applied)}，第 {result.page} 页。
+              </p>
+            )}
+            <div className="content-column-labels" aria-hidden="true">
+              <span>标题</span>
+              <span>发布状态</span>
+              <span>更新时间</span>
+            </div>
+            <div className="content-list" tabIndex={0} aria-busy={loading} aria-label="内容列表">
+              {scopedArticles.length ? (
+                scopedArticles.map((article) => (
+                  <Button
+                    variant="unstyled"
+                    className="content-row"
+                    id={'content-row-' + article.id}
+                    key={article.id}
+                    onClick={() => onOpen(article.id)}
+                  >
+                    <span className="content-row-main">
+                      <span className="content-title">
+                        {article.title ||
+                          article.bodyMarkdown
+                            .replace(/[#*_`~>]/g, '')
+                            .trim()
+                            .slice(0, 42) ||
+                          `未命名${typeNames[article.type]}`}
+                      </span>
+                      <span className="content-meta">
+                        <span>{typeNames[article.type]}</span>
+                        {article.type === 'ARTICLE' && (
+                          <>
+                            <span>·</span>
+                            <span>{article.category ?? '未分类'}</span>
+                          </>
+                        )}
+                        {article.tags.length > 0 && <span>· {article.tags.join('、')}</span>}
+                      </span>
+                    </span>
+                    <span className="content-row-side">
+                      <span
+                        className={`status-pill ${article.status === 'PUBLISHED' ? 'published' : ''}`}
+                      >
+                        {article.status === 'PUBLISHED' ? '已发布' : '草稿'}
+                      </span>
+                      {article.status === 'PUBLISHED' && article.hasUnpublishedChanges && (
+                        <span className="status-pill">有未发布修改</span>
+                      )}
+                    </span>
+                    <time dateTime={article.updatedAt}>
+                      {new Date(article.updatedAt).toLocaleDateString('zh-CN')}
+                    </time>
+                  </Button>
+                ))
+              ) : !loading && !error ? (
+                <>
+                  <EmptyState title={hasFilters ? '没有符合条件的内容' : '还没有内容'} />
+                  {hasFilters && (
+                    <Button className="content-reset" onClick={resetFilters}>
+                      清除筛选
+                    </Button>
+                  )}
+                </>
+              ) : null}
+            </div>
+            {result && (
+              <Pagination
+                {...result}
+                busy={loading || !!error}
+                onPage={setPage}
+                label="管理内容分页"
+              />
+            )}
+          </Card>
+        </div>
+      </ViewSwap>
     </main>
   )
 }

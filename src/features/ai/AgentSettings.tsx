@@ -14,6 +14,7 @@ import { useConfigSwitch } from './useConfigSwitch'
 import { AssistantAvatar, AssistantIconPicker } from './AssistantAvatar'
 import { ProviderLogo } from './ProviderLogo'
 import { PageHeader } from '../../shared/ui/PageHeader'
+import { ViewSwap } from '../../shared/ui/ViewSwap'
 
 const emptyAssistant = {
   icon: 'lucide:bot',
@@ -140,224 +141,226 @@ export function AgentSettings({
 
   return (
     <main className="workspace studio-page management-page">
-      <PageHeader title="助手管理" subtitle="为不同任务创建助手，配置各自的模型和工作方式。" />
+      <PageHeader title="助手管理" />
       {navigation}
-      {notice && <Feedback>{notice}</Feedback>}
-      {writeError && <Feedback tone="error">{writeError}</Feedback>}
-      <div className="management-scroll agent-management-stack">
-        <section
-          className="dashboard-card entity-section"
-          ref={assistantSection}
-          aria-label="助手配置"
-        >
-          <CardHead
-            title="助手"
-            subtitle="选择模型，再告诉它应该怎样帮助你。"
-            aside={
-              <Button
-                variant="secondary"
-                className="secondary-button"
-                disabled={busy}
-                onClick={() => choose(assistantDirty, '助手', createAssistant)}
-              >
-                <Icon name="plus" size={16} />
-                新增助手
-              </Button>
-            }
-          />
-          {reading && <p role="status">正在读取助手配置…</p>}
-          {readError && (
-            <Feedback tone="error" busy={busy || reading} onRetry={() => void refresh()}>
-              {readError}
-            </Feedback>
-          )}
-          <div className="entity-workspace">
-            <div className="entity-list" aria-label="助手列表">
-              {allAssistants.map((v) => (
+      <ViewSwap swapKey="writing" className="studio-view-swap-fill">
+        {notice && <Feedback>{notice}</Feedback>}
+        {writeError && <Feedback tone="error">{writeError}</Feedback>}
+        <div className="management-scroll agent-management-stack">
+          <section
+            className="dashboard-card entity-section"
+            ref={assistantSection}
+            aria-label="助手配置"
+          >
+            <CardHead
+              title="助手"
+              subtitle="选择模型，再告诉它应该怎样帮助你。"
+              aside={
                 <Button
-                  variant="unstyled"
+                  variant="secondary"
+                  className="secondary-button"
                   disabled={busy}
-                  className={`entity-row${assistantOpen && assistantId === v.id ? ' selected' : ''}`}
-                  aria-pressed={assistantOpen && assistantId === v.id}
-                  key={v.id}
-                  onClick={() => choose(assistantDirty, '助手', () => editAssistant(v))}
+                  onClick={() => choose(assistantDirty, '助手', createAssistant)}
                 >
-                  <span className="entity-avatar provider">
-                    <AssistantAvatar icon={v.icon} />
-                  </span>
-                  <span className="entity-text">
-                    <strong>{v.name}</strong>
-                    <small>{v.model}</small>
-                  </span>
-                  <span
-                    className={`entity-dot${v.enabled ? ' enabled' : ''}`}
-                    title={v.enabled ? '已启用' : '已停用'}
-                  />
-                  <span className="sr-only">{v.enabled ? '已启用' : '已停用'}</span>
+                  <Icon name="plus" size={16} />
+                  新增助手
                 </Button>
-              ))}
-              {!reading && !readError && !allAssistants.length && (
-                <p className="entity-list-empty">还没有助手，点击右上角创建。</p>
-              )}
-            </div>
-            {!assistantOpen ? (
-              <div className="entity-empty">
-                <Icon name="assistant" size={30} />
-                <h3>每项工作，都有合适的助手</h3>
-                <p>选择已有助手，或创建一个新的助手。</p>
+              }
+            />
+            {reading && <p role="status">正在读取助手配置…</p>}
+            {readError && (
+              <Feedback tone="error" busy={busy || reading} onRetry={() => void refresh()}>
+                {readError}
+              </Feedback>
+            )}
+            <div className="entity-workspace">
+              <div className="entity-list" aria-label="助手列表">
+                {allAssistants.map((v) => (
+                  <Button
+                    variant="unstyled"
+                    disabled={busy}
+                    className={`entity-row${assistantOpen && assistantId === v.id ? ' selected' : ''}`}
+                    aria-pressed={assistantOpen && assistantId === v.id}
+                    key={v.id}
+                    onClick={() => choose(assistantDirty, '助手', () => editAssistant(v))}
+                  >
+                    <span className="entity-avatar provider">
+                      <AssistantAvatar icon={v.icon} />
+                    </span>
+                    <span className="entity-text">
+                      <strong>{v.name}</strong>
+                      <small>{v.model}</small>
+                    </span>
+                    <span
+                      className={`entity-dot${v.enabled ? ' enabled' : ''}`}
+                      title={v.enabled ? '已启用' : '已停用'}
+                    />
+                    <span className="sr-only">{v.enabled ? '已启用' : '已停用'}</span>
+                  </Button>
+                ))}
+                {!reading && !readError && !allAssistants.length && (
+                  <p className="entity-list-empty">还没有助手，点击右上角创建。</p>
+                )}
               </div>
-            ) : (
-              <form
-                className="entity-detail fields"
-                onSubmit={(event) => void submitAssistant(event)}
-              >
-                <fieldset disabled={busy} className="entity-form-fields">
-                  <div className="entity-detail-heading">
-                    <h3>{assistantId ? '编辑助手' : '新建助手'}</h3>
-                    <label className="toggle-field">
-                      <Checkbox
-                        checked={a.enabled}
-                        onChange={(e) => updateAssistant({ enabled: e.target.checked })}
-                      />
-                      启用助手
-                    </label>
-                  </div>
-                  <label>
-                    助手名称
-                    <Input
-                      required
-                      maxLength={100}
-                      placeholder="例如：写作搭档"
-                      value={a.name}
-                      onChange={(e) => updateAssistant({ name: e.target.value })}
-                    />
-                  </label>
-                  <AssistantIconPicker
-                    value={a.icon}
-                    onChange={(icon) => updateAssistant({ icon })}
-                  />
-                  <div className="field-pair">
-                    <Select
-                      label="模型服务商"
-                      value={a.providerId}
-                      onChange={(id) =>
-                        updateAssistant({
-                          providerId: id,
-                          model: allProviders.find((v) => v.id === id)?.models[0] ?? '',
-                        })
-                      }
-                      options={[
-                        { value: '', label: '请选择服务商' },
-                        ...allProviders.map((v) => ({
-                          value: v.id,
-                          label: v.name + (v.enabled ? '' : '（停用）'),
-                          icon: <ProviderLogo provider={v} size={18} />,
-                        })),
-                      ]}
-                    />
-                    <Select
-                      label="助手模型"
-                      value={a.model}
-                      onChange={(model) => updateAssistant({ model })}
-                      options={[
-                        { value: '', label: '请选择模型' },
-                        ...selectedModels.map((v) => ({ value: v, label: v })),
-                      ]}
-                    />
-                  </div>
-                  {!reading && !readError && !allProviders.length && (
-                    <p className="settings-help">请先到网站管理最下方添加模型服务商。</p>
-                  )}
-                  <label>
-                    身份与写作提示词
-                    <Textarea
-                      required
-                      rows={4}
-                      placeholder="描述助手的职责、表达习惯和工作要求…"
-                      value={a.systemPrompt}
-                      onChange={(e) => updateAssistant({ systemPrompt: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    固定背景资料
-                    <Textarea
-                      rows={3}
-                      placeholder="可填写站点背景、常用术语或写作偏好。"
-                      value={a.fixedContext}
-                      onChange={(e) => updateAssistant({ fixedContext: e.target.value })}
-                    />
-                  </label>
-                  <details className="assistant-advanced">
-                    <summary>运行设置</summary>
-                    <div className="field-pair">
-                      <label>
-                        最大输出 Token
-                        <Input
-                          required
-                          type="number"
-                          min={128}
-                          max={8192}
-                          value={a.maxOutputTokens}
-                          onChange={(e) =>
-                            updateAssistant({ maxOutputTokens: Number(e.target.value) })
-                          }
+              {!assistantOpen ? (
+                <div className="entity-empty">
+                  <Icon name="assistant" size={30} />
+                  <h3>每项工作，都有合适的助手</h3>
+                  <p>选择已有助手，或创建一个新的助手。</p>
+                </div>
+              ) : (
+                <form
+                  className="entity-detail fields"
+                  onSubmit={(event) => void submitAssistant(event)}
+                >
+                  <fieldset disabled={busy} className="entity-form-fields">
+                    <div className="entity-detail-heading">
+                      <h3>{assistantId ? '编辑助手' : '新建助手'}</h3>
+                      <label className="toggle-field">
+                        <Checkbox
+                          checked={a.enabled}
+                          onChange={(e) => updateAssistant({ enabled: e.target.checked })}
                         />
-                      </label>
-                      <label>
-                        保留完整对话轮数
-                        <Input
-                          required
-                          type="number"
-                          min={0}
-                          max={20}
-                          value={a.historyTurns}
-                          onChange={(e) =>
-                            updateAssistant({ historyTurns: Number(e.target.value) })
-                          }
-                        />
-                      </label>
-                      <label>
-                        上下文字符预算
-                        <Input
-                          required
-                          type="number"
-                          min={1024}
-                          max={500000}
-                          value={a.maxContextChars}
-                          onChange={(e) =>
-                            updateAssistant({ maxContextChars: Number(e.target.value) })
-                          }
-                        />
-                      </label>
-                      <label>
-                        执行超时（毫秒）
-                        <Input
-                          required
-                          type="number"
-                          min={100}
-                          max={120000}
-                          value={a.timeoutMs}
-                          onChange={(e) => updateAssistant({ timeoutMs: Number(e.target.value) })}
-                        />
+                        启用助手
                       </label>
                     </div>
-                  </details>
-                </fieldset>
-                <footer className="entity-form-actions">
-                  <span>{assistantDirty ? '有未保存的修改' : '配置会用于后续对话'}</span>
-                  <Button
-                    variant="primary"
-                    className="primary"
-                    disabled={busy || !a.providerId || !selectedModels.includes(a.model)}
-                  >
-                    {busy ? '正在保存…' : '保存助手'}
-                  </Button>
-                </footer>
-              </form>
-            )}
-          </div>
-        </section>
-      </div>
+                    <label>
+                      助手名称
+                      <Input
+                        required
+                        maxLength={100}
+                        placeholder="例如：写作搭档"
+                        value={a.name}
+                        onChange={(e) => updateAssistant({ name: e.target.value })}
+                      />
+                    </label>
+                    <AssistantIconPicker
+                      value={a.icon}
+                      onChange={(icon) => updateAssistant({ icon })}
+                    />
+                    <div className="field-pair">
+                      <Select
+                        label="模型服务商"
+                        value={a.providerId}
+                        onChange={(id) =>
+                          updateAssistant({
+                            providerId: id,
+                            model: allProviders.find((v) => v.id === id)?.models[0] ?? '',
+                          })
+                        }
+                        options={[
+                          { value: '', label: '请选择服务商' },
+                          ...allProviders.map((v) => ({
+                            value: v.id,
+                            label: v.name + (v.enabled ? '' : '（停用）'),
+                            icon: <ProviderLogo provider={v} size={18} />,
+                          })),
+                        ]}
+                      />
+                      <Select
+                        label="助手模型"
+                        value={a.model}
+                        onChange={(model) => updateAssistant({ model })}
+                        options={[
+                          { value: '', label: '请选择模型' },
+                          ...selectedModels.map((v) => ({ value: v, label: v })),
+                        ]}
+                      />
+                    </div>
+                    {!reading && !readError && !allProviders.length && (
+                      <p className="settings-help">请先到网站管理最下方添加模型服务商。</p>
+                    )}
+                    <label>
+                      身份与写作提示词
+                      <Textarea
+                        required
+                        rows={4}
+                        placeholder="描述助手的职责、表达习惯和工作要求…"
+                        value={a.systemPrompt}
+                        onChange={(e) => updateAssistant({ systemPrompt: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      固定背景资料
+                      <Textarea
+                        rows={3}
+                        placeholder="可填写站点背景、常用术语或写作偏好。"
+                        value={a.fixedContext}
+                        onChange={(e) => updateAssistant({ fixedContext: e.target.value })}
+                      />
+                    </label>
+                    <details className="assistant-advanced">
+                      <summary>运行设置</summary>
+                      <div className="field-pair">
+                        <label>
+                          最大输出 Token
+                          <Input
+                            required
+                            type="number"
+                            min={128}
+                            max={8192}
+                            value={a.maxOutputTokens}
+                            onChange={(e) =>
+                              updateAssistant({ maxOutputTokens: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                        <label>
+                          保留完整对话轮数
+                          <Input
+                            required
+                            type="number"
+                            min={0}
+                            max={20}
+                            value={a.historyTurns}
+                            onChange={(e) =>
+                              updateAssistant({ historyTurns: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                        <label>
+                          上下文字符预算
+                          <Input
+                            required
+                            type="number"
+                            min={1024}
+                            max={500000}
+                            value={a.maxContextChars}
+                            onChange={(e) =>
+                              updateAssistant({ maxContextChars: Number(e.target.value) })
+                            }
+                          />
+                        </label>
+                        <label>
+                          执行超时（毫秒）
+                          <Input
+                            required
+                            type="number"
+                            min={100}
+                            max={120000}
+                            value={a.timeoutMs}
+                            onChange={(e) => updateAssistant({ timeoutMs: Number(e.target.value) })}
+                          />
+                        </label>
+                      </div>
+                    </details>
+                  </fieldset>
+                  <footer className="entity-form-actions">
+                    <span>{assistantDirty ? '有未保存的修改' : '配置会用于后续对话'}</span>
+                    <Button
+                      variant="primary"
+                      className="primary"
+                      disabled={busy || !a.providerId || !selectedModels.includes(a.model)}
+                    >
+                      {busy ? '正在保存…' : '保存助手'}
+                    </Button>
+                  </footer>
+                </form>
+              )}
+            </div>
+          </section>
+        </div>
+      </ViewSwap>
       {dialog}
     </main>
   )

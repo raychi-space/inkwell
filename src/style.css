@@ -2,6 +2,7 @@
 :root {
   --studio-bg: #e9e5de;
   --studio-panel: #f4f0e8;
+  --studio-panel-hover: #eae6dd;
   --studio-surface: #e9e5dc;
   --studio-text: #343a35;
   --studio-muted: #646e66;
@@ -26,6 +27,7 @@
 :root[data-theme='dark'] {
   --studio-bg: #202622;
   --studio-panel: #29312b;
+  --studio-panel-hover: #333c35;
   --studio-surface: #333c35;
   --studio-text: #dce3da;
   --studio-muted: #a6b2a7;
@@ -51,6 +53,7 @@
 :root {
   --studio-list-gutter: 24px;
   --studio-list-row-height: 74px;
+  --studio-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   font-family:
     -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   color: var(--studio-text);
@@ -317,6 +320,7 @@ a {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
+  min-height: 44px;
 }
 .dashboard-head h1 {
   font-size: 28px;
@@ -1951,6 +1955,7 @@ a {
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+  padding-bottom: 24px;
 }
 .management-loading {
   padding: 28px;
@@ -1984,7 +1989,7 @@ a {
   width: 100%;
   max-width: none;
   margin: 0;
-  padding: 22px 24px;
+  padding: 20px 24px;
 }
 .management-page .settings-page > .fields {
   gap: 14px;
@@ -2008,8 +2013,7 @@ a {
 .agent-management-stack {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding-bottom: 2px;
+  gap: 16px;
 }
 .entity-section {
   flex-shrink: 0;
@@ -2018,7 +2022,7 @@ a {
 }
 .entity-section > .card-head {
   border-bottom: 1px solid var(--studio-surface);
-  padding: 18px 22px;
+  padding: 20px 24px;
 }
 .entity-section > .card-head h2 {
   font-size: 17px;
@@ -2376,7 +2380,8 @@ a {
     min-height: 100dvh;
     overflow: visible;
   }
-  .shell > .workspace {
+  .shell > .workspace,
+  .shell > .studio-view-swap {
     margin-left: 64px;
     width: calc(100% - 64px);
   }
@@ -2546,8 +2551,7 @@ a {
 .website-settings-stack {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding-bottom: 2px;
+  gap: 16px;
 }
 .website-settings-stack > .settings-page,
 .website-settings-stack > .management-loading {
@@ -2625,10 +2629,6 @@ a {
 .model-editor,
 .provider-test {
   padding-top: 14px;
-}
-.website-settings-stack,
-.agent-management-stack {
-  gap: 20px;
 }
 @media (max-width: 680px) {
   :root {
@@ -2826,7 +2826,7 @@ a {
   min-height: 0;
   overflow-y: auto;
   max-width: 540px;
-  padding: 24px;
+  padding: 20px 24px;
 }
 .password-form fieldset {
   border: 0;
@@ -3528,7 +3528,7 @@ a {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  margin: 0 0 12px;
+  margin: 0 0 16px;
 }
 .analytics-metrics section {
   padding: 14px 16px;
@@ -3552,7 +3552,7 @@ a {
   gap: 8px;
   flex-wrap: wrap;
   padding: 12px 16px;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 .analytics-filter label {
   display: grid;
@@ -3569,20 +3569,17 @@ a {
 .analytics-charts {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: 16px;
   align-items: start;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 .analytics-charts-line-only {
   grid-template-columns: minmax(0, 1fr);
   margin: 0;
 }
-.overview-scroll {
-  padding-bottom: 20px;
-}
 .overview-metrics {
   gap: 0;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   padding-block: 8px;
   border: 1px solid var(--studio-border);
   border-radius: 12px;
@@ -3604,9 +3601,9 @@ a {
 .overview-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(230px, 1fr);
-  gap: 20px;
+  gap: 16px;
   align-items: stretch;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .overview-trend,
 .overview-reading,
@@ -3614,7 +3611,7 @@ a {
   min-width: 0;
 }
 .overview-trend {
-  padding: 14px 16px;
+  padding: 20px 24px;
   background: var(--studio-card, var(--studio-panel));
   border: 1px solid var(--studio-border, var(--studio-surface));
   border-radius: 12px;
@@ -3630,7 +3627,7 @@ a {
 }
 .overview-reading,
 .overview-recent {
-  padding: 14px 16px;
+  padding: 20px 24px;
 }
 .overview-section-heading {
   display: flex;
@@ -3727,7 +3724,7 @@ a {
 .analytics-sources,
 .analytics-map,
 .analytics-error {
-  padding: 14px 16px;
+  padding: 20px 24px;
   min-width: 0;
 }
 .analytics-section-head {
@@ -4033,9 +4030,6 @@ a {
   .analytics-power-area {
     max-width: 150px;
   }
-  .analytics-page .dashboard-head {
-    gap: 10px;
-  }
   .analytics-line {
     height: 180px;
   }
@@ -4085,39 +4079,19 @@ a {
 
 /* AIHOT management uses the existing page header and one scroll container. */
 .reading-management {
-  padding-bottom: 28px;
   min-width: 0;
-}
-.reading-tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 12px;
-  flex-wrap: wrap;
-}
-.reading-tabs button {
-  padding: 9px 14px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-.reading-tabs button[aria-selected='true'] {
-  background: var(--studio-surface);
-  border-color: var(--studio-border);
-  font-weight: 600;
 }
 .reading-panel {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
 }
 .reading-panel .dashboard-card {
-  padding: 14px 16px;
+  padding: 20px 24px;
   min-width: 0;
 }
 .reading-panel h2 {
-  font-size: 16px;
+  font-size: 17px;
   margin: 0 0 10px;
 }
 .reading-panel h3 {
@@ -4465,27 +4439,11 @@ a {
 }
 
 /* Account and catalog management */
-.management-tabs {
-  margin: 0 0 12px;
-  flex-shrink: 0;
-}
-.reading-tabs button:not(:disabled):hover {
-  background: var(--studio-surface);
-}
-.reading-tabs button.active,
-.reading-tabs button[aria-current='page'],
-.reading-tabs button[aria-selected='true'] {
-  background: var(--studio-positive-bg);
-  color: var(--studio-positive);
-  border-color: var(--studio-border);
-  font-weight: 650;
-}
 .personal-settings,
 .taxonomy-management {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 0 0 16px;
 }
 .personal-settings > * {
   flex-shrink: 0;
@@ -4555,9 +4513,6 @@ a {
   overflow-wrap: anywhere;
 }
 @media (max-width: 680px) {
-  .management-tabs {
-    margin-inline: 0;
-  }
   .personal-settings,
   .taxonomy-management {
     padding-inline: 0;
@@ -4574,7 +4529,37 @@ a {
 }
 
 .taxonomy-management > .dashboard-card {
-  padding: 20px;
+  padding: 20px 24px;
+}
+
+@keyframes studio-view-swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.studio-view-swap {
+  animation: studio-view-swap-in 200ms var(--studio-ease-out);
+}
+
+.studio-view-swap-fill,
+.shell > .studio-view-swap {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-view-swap {
+    animation: none !important;
+  }
 }
 
 .select-option[aria-disabled='true'] {
