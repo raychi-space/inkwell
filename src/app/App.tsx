@@ -2,7 +2,16 @@ import { Textarea } from '../shared/ui/Textarea'
 import { Button } from '../shared/ui/Button'
 import { DraftSaveConflict, tagNameError, usePublicationFlow } from './usePublicationFlow'
 import { PublicationDialog } from '../features/articles/components/PublicationDialog'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+} from 'react'
 import type { MDXEditorMethods } from '@mdxeditor/editor'
 import { logout, SessionBoundary, type Session } from '../features/auth'
 import {
@@ -15,24 +24,17 @@ import {
   type Article,
 } from '../features/articles'
 import { categories, tags, addCategory } from '../features/taxonomy'
-import { SettingsEditor, getSettings, type SiteSettings } from '../features/settings'
-import { AssistantManagement } from './AssistantManagement'
-import { PersonalSettings } from './PersonalSettings'
-import { ContentManagement } from './ContentManagement'
-import { WritingAssistant } from '../features/ai/WritingAssistant'
+import { getSettings } from '../features/settings/api'
+import type { SiteSettings } from '../features/settings/types'
 import { assistants as loadAssistants } from '../features/ai/api'
 import type { Assistant, EditorAgentAdapter } from '../features/ai/types'
 import { errorMessage } from '../shared/lib/errors'
 import { EditorTaxonomy } from '../features/articles/components/EditorTaxonomy'
 import { documentTitle } from '../features/articles/documentTitle'
 import { ApiError } from '../shared/api/client'
-import { AnalyticsDashboard } from '../features/analytics/AnalyticsDashboard'
 import { ExportContent } from '../features/articles/components/ExportContent'
 import { MoveToTrash } from '../features/articles/components/TrashAction'
-import { TrashDashboard } from '../features/articles/components/TrashDashboard'
 import { ContentHistory } from '../features/articles/components/ContentHistory'
-import { ReadingSettings } from '../features/reading'
-import { OverviewDashboard } from './OverviewDashboard'
 import { ThemePicker } from '../shared/ui/ThemePicker'
 import { MoreMenu } from '../shared/ui/MoreMenu'
 import { ViewSwap } from '../shared/ui/ViewSwap'
@@ -40,6 +42,55 @@ import { ViewSwap } from '../shared/ui/ViewSwap'
 const AgentEditorFixture = lazy(() =>
   import('../features/articles/components/AgentEditorFixture').then((module) => ({
     default: module.AgentEditorFixture,
+  })),
+)
+
+function lazyView<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
+  const Component = lazy(load)
+  return function LazyView(props: ComponentProps<T>) {
+    return (
+      <Suspense fallback={null}>
+        <Component {...props} />
+      </Suspense>
+    )
+  }
+}
+
+const OverviewDashboard = lazyView(() =>
+  import('./OverviewDashboard').then((module) => ({ default: module.OverviewDashboard })),
+)
+const TrashDashboard = lazyView(() =>
+  import('../features/articles/components/TrashDashboard').then((module) => ({
+    default: module.TrashDashboard,
+  })),
+)
+const AnalyticsDashboard = lazyView(() =>
+  import('../features/analytics/AnalyticsDashboard').then((module) => ({
+    default: module.AnalyticsDashboard,
+  })),
+)
+const PersonalSettings = lazyView(() =>
+  import('./PersonalSettings').then((module) => ({ default: module.PersonalSettings })),
+)
+const AssistantManagement = lazyView(() =>
+  import('./AssistantManagement').then((module) => ({ default: module.AssistantManagement })),
+)
+const ReadingSettings = lazyView(() =>
+  import('../features/reading/ReadingSettings').then((module) => ({
+    default: module.ReadingSettings,
+  })),
+)
+const SettingsEditor = lazyView(() =>
+  import('../features/settings/components/SettingsEditor').then((module) => ({
+    default: module.SettingsEditor,
+  })),
+)
+const ContentManagement = lazyView(() =>
+  import('./ContentManagement').then((module) => ({ default: module.ContentManagement })),
+)
+const WritingAssistant = lazyView(() =>
+  import('../features/ai/WritingAssistant').then((module) => ({
+    default: module.WritingAssistant,
   })),
 )
 const typeNames = { ARTICLE: '文章', POST: '帖子' }
