@@ -1,7 +1,13 @@
-import { Button } from '../shared/ui/Button'
+import { Tabs } from '../shared/ui/Tabs'
 import { useSessionState } from '../shared/lib/useSessionState'
 import { ContentDashboard, type Article } from '../features/articles'
 import { TaxonomyManager } from '../features/taxonomy/TaxonomyManager'
+
+const CONTENT_TABS = [
+  { value: 'contents', label: '内容' },
+  { value: 'categories', label: '分类' },
+  { value: 'tags', label: '标签' },
+] as const
 
 type Props = {
   categories: string[]
@@ -25,29 +31,16 @@ export function ContentManagement(p: Props) {
     'contents',
   )
   const navigation = (
-    <nav className="reading-tabs management-tabs" aria-label="内容管理页签">
-      {(
-        [
-          ['contents', '内容'],
-          ['categories', '分类'],
-          ['tags', '标签'],
-        ] as const
-      ).map(([key, label]) => (
-        <Button
-          variant="unstyled"
-          key={key}
-          aria-current={tab === key ? 'page' : undefined}
-          className={tab === key ? 'active' : ''}
-          disabled={p.pending}
-          onClick={() => {
-            if (tab !== key && (!p.dirty || window.confirm('当前修改尚未保存，确定放弃吗？')))
-              setTab(key)
-          }}
-        >
-          {label}
-        </Button>
-      ))}
-    </nav>
+    <Tabs
+      label="内容管理页签"
+      items={CONTENT_TABS}
+      value={tab}
+      disabled={p.pending}
+      onChange={(key) => {
+        if (tab !== key && (!p.dirty || window.confirm('当前修改尚未保存，确定放弃吗？')))
+          setTab(key)
+      }}
+    />
   )
   return tab === 'contents' ? (
     <ContentDashboard {...p} navigation={navigation} />

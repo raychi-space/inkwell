@@ -82,88 +82,101 @@ export function ChangePassword({
     }
   }
 
-  const Container = embedded ? 'section' : 'main'
+  const form = (
+    <form
+      className={embedded ? 'personal-setting-editor' : 'dashboard-card password-form'}
+      aria-label="密码设置"
+      onSubmit={submit}
+    >
+      <p className={embedded ? 'personal-setting-help' : 'settings-help'}>
+        修改成功后，所有设备的登录都会失效，请使用新密码重新登录。
+      </p>
+      <fieldset
+        className={embedded ? 'personal-setting-fieldset' : undefined}
+        disabled={busy || disabled}
+      >
+        <Field
+          label="当前密码"
+          error={issue?.field === 'currentPassword' ? issue.message : undefined}
+          errorRole="alert"
+        >
+          {(control) => (
+            <Input
+              {...control}
+              autoFocus={embedded}
+              type="password"
+              autoComplete="current-password"
+              required
+              maxLength={72}
+              name="currentPassword"
+              onChange={() => clearIssue('currentPassword')}
+            />
+          )}
+        </Field>
+        <Field
+          label="新密码"
+          hint="至少 12 个字符；最多 72 个 UTF-8 字节，中文等字符会占用多个字节。"
+          error={issue?.field === 'newPassword' ? issue.message : undefined}
+          errorRole="alert"
+        >
+          {(control) => (
+            <Input
+              {...control}
+              type="password"
+              autoComplete="new-password"
+              required
+              maxLength={72}
+              name="newPassword"
+              onChange={({ currentTarget: input }) => {
+                setNewPasswordEdited(Boolean(input.value) && !input.matches(':autofill'))
+                clearIssue('newPassword')
+              }}
+            />
+          )}
+        </Field>
+        <Field
+          label="确认新密码"
+          error={issue?.field === 'confirmation' ? issue.message : undefined}
+          errorRole="alert"
+        >
+          {(control) => (
+            <Input
+              {...control}
+              type="password"
+              autoComplete="new-password"
+              required
+              maxLength={72}
+              name="confirmation"
+              onChange={({ currentTarget: input }) => {
+                setConfirmationEdited(Boolean(input.value) && !input.matches(':autofill'))
+                clearIssue('confirmation')
+              }}
+            />
+          )}
+        </Field>
+      </fieldset>
+      {notice && (
+        <p role="alert" className="notice error">
+          {notice}
+        </p>
+      )}
+      <div className={embedded ? 'personal-setting-actions' : 'actions'}>
+        <Button variant="secondary" type="button" disabled={busy || disabled} onClick={onCancel}>
+          取消
+        </Button>
+        <Button variant="primary" className="primary" disabled={busy || disabled} type="submit">
+          {busy ? '正在修改…' : '修改密码并退出'}
+        </Button>
+      </div>
+    </form>
+  )
+
+  if (embedded) return form
+
   return (
-    <Container className={embedded ? '' : 'workspace studio-page'}>
-      {!embedded && <PageHeader title="修改密码" />}
-      <form className="dashboard-card password-form" aria-label="密码设置" onSubmit={submit}>
-        {embedded && <h2>修改密码</h2>}
-        <p className="settings-help">修改成功后，所有设备的登录都会失效，请使用新密码重新登录。</p>
-        <fieldset disabled={busy || disabled}>
-          <Field
-            label="当前密码"
-            error={issue?.field === 'currentPassword' ? issue.message : undefined}
-            errorRole="alert"
-          >
-            {(control) => (
-              <Input
-                {...control}
-                autoFocus={embedded}
-                type="password"
-                autoComplete="current-password"
-                required
-                maxLength={72}
-                name="currentPassword"
-                onChange={() => clearIssue('currentPassword')}
-              />
-            )}
-          </Field>
-          <Field
-            label="新密码"
-            hint="至少 12 个字符；最多 72 个 UTF-8 字节，中文等字符会占用多个字节。"
-            error={issue?.field === 'newPassword' ? issue.message : undefined}
-            errorRole="alert"
-          >
-            {(control) => (
-              <Input
-                {...control}
-                type="password"
-                autoComplete="new-password"
-                required
-                maxLength={72}
-                name="newPassword"
-                onChange={({ currentTarget: input }) => {
-                  setNewPasswordEdited(Boolean(input.value) && !input.matches(':autofill'))
-                  clearIssue('newPassword')
-                }}
-              />
-            )}
-          </Field>
-          <Field
-            label="确认新密码"
-            error={issue?.field === 'confirmation' ? issue.message : undefined}
-            errorRole="alert"
-          >
-            {(control) => (
-              <Input
-                {...control}
-                type="password"
-                autoComplete="new-password"
-                required
-                maxLength={72}
-                name="confirmation"
-                onChange={({ currentTarget: input }) => {
-                  setConfirmationEdited(Boolean(input.value) && !input.matches(':autofill'))
-                  clearIssue('confirmation')
-                }}
-              />
-            )}
-          </Field>
-        </fieldset>
-        {notice && (
-          <p role="alert" className="notice">
-            {notice}
-          </p>
-        )}
-        <div className="actions">
-          <Button variant="secondary" type="button" disabled={busy || disabled} onClick={onCancel}>
-            取消
-          </Button>
-          <Button variant="primary" className="primary" disabled={busy || disabled} type="submit">
-            {busy ? '正在修改…' : '修改密码并退出'}
-          </Button>
-        </div>
-      </form>
-    </Container>
+    <main className="workspace studio-page">
+      <PageHeader title="修改密码" />
+      {form}
+    </main>
   )
 }

@@ -90,6 +90,8 @@ test('provider validation and unsaved dialog preserve the form and a read retry 
   page,
 }) => {
   const state = await fixture(page)
+  await page.getByRole('button', { name: 'Agent管理', exact: true }).click()
+  await page.getByRole('button', { name: '模型服务商', exact: true }).click()
   const row = page.getByRole('button', { name: /本地模型/ })
   await row.click()
   const input = page.getByRole('textbox', { name: '新模型 ID', exact: true })

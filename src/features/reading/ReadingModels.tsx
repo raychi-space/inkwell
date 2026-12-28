@@ -14,6 +14,7 @@ import {
   type ReadingModels as Report,
 } from './management-api'
 import { readingNumber, readingTime } from './ManagementParts'
+import './reading-pipeline.css'
 type BudgetDraft = { perMinute: number; perHour: number; perDay: number }
 export function ReadingModels({
   refresh,
@@ -107,6 +108,87 @@ export function ReadingModels({
         <>
           {!report.metadataAvailable && (
             <p role="status">Worker模型配置尚未同步，暂时不能切换模型。</p>
+          )}
+          {report.capabilities.length > 0 && (
+            <Card>
+              <div className="reading-card-heading reading-pipeline-heading">
+                <h2>处理链路模型图</h2>
+                <div className="reading-pipeline-legend" aria-label="状态图例">
+                  <span className="reading-pipeline-legend-item">
+                    <span className="reading-pipeline-dot" data-status="ok" aria-hidden="true" />
+                    已配置
+                  </span>
+                  <span className="reading-pipeline-legend-item">
+                    <span className="reading-pipeline-dot" data-status="warn" aria-hidden="true" />
+                    待确认
+                  </span>
+                  <span className="reading-pipeline-legend-item">
+                    <span
+                      className="reading-pipeline-dot"
+                      data-status="managed"
+                      aria-hidden="true"
+                    />
+                    Agent Core
+                  </span>
+                  <span className="reading-pipeline-legend-item">
+                    <span className="reading-pipeline-dot" data-status="draft" aria-hidden="true" />
+                    待保存
+                  </span>
+                </div>
+              </div>
+              <div className="reading-pipeline-flow" role="group" aria-label="处理链路节点">
+                {report.capabilities.map((c, index) => {
+                  const managed = c.currentKey.startsWith('assistant:')
+                  const status = managed ? 'managed' : c.configured ? 'ok' : 'warn'
+                  const draft = modelDrafts[c.key]
+                  const hasDraft = draft !== undefined
+                  const modelLabel = hasDraft
+                    ? draft === ''
+                      ? '恢复环境默认'
+                      : (report.choices.find((m) => m.key === draft)?.label ?? draft)
+                    : c.currentLabel
+                  const selected = filter === c.key
+                  return (
+                    <div className="reading-pipeline-step" key={c.key}>
+                      <Button
+                        variant="unstyled"
+                        type="button"
+                        className="reading-pipeline-node"
+                        data-status={status}
+                        data-selected={selected ? 'true' : undefined}
+                        data-draft={hasDraft ? 'true' : undefined}
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setFilter((prev) => (prev === c.key ? '' : c.key))
+                          setPage(1)
+                        }}
+                      >
+                        <span className="reading-pipeline-node-head">
+                          <span className="reading-pipeline-index">
+                            {String(index + 1).padStart(2, '0')}
+                          </span>
+                          <span
+                            className="reading-pipeline-dot"
+                            data-status={status}
+                            aria-hidden="true"
+                          />
+                          <span className="reading-pipeline-label">{c.label}</span>
+                        </span>
+                        <span className="reading-pipeline-model-row">
+                          <span className="reading-pipeline-model">{modelLabel}</span>
+                          {hasDraft && <span className="reading-pipeline-draft-badge">待保存</span>}
+                        </span>
+                      </Button>
+                      {index < report.capabilities.length - 1 && (
+                        <span className="reading-pipeline-arrow" aria-hidden="true">
+                          →
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </Card>
           )}
           <Card>
             <div className="reading-card-heading">

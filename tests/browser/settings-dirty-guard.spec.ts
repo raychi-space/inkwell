@@ -34,7 +34,7 @@ test('IW-04: SettingsEditor prompts before leaving when site settings have unsav
         },
       })
     }
-    if (path.endsWith('/ai/providers')) {
+    if (path.endsWith('/ai/providers') || path.endsWith('/ai/assistants')) {
       return route.fulfill({ json: { items: [] } })
     }
     if (path.endsWith('/contents')) {
@@ -93,7 +93,7 @@ test('IW-04: ProviderSettings prompts before leaving when AI provider form has u
         },
       })
     }
-    if (path.endsWith('/ai/providers')) {
+    if (path.endsWith('/ai/providers') || path.endsWith('/ai/assistants')) {
       return route.fulfill({ json: { items: [] } })
     }
     if (path.endsWith('/contents')) {
@@ -109,7 +109,8 @@ test('IW-04: ProviderSettings prompts before leaving when AI provider form has u
   await page.goto('/')
   await waitForOverview(page)
 
-  await page.getByRole('button', { name: /网站管理/ }).click()
+  await page.getByRole('button', { name: 'Agent管理', exact: true }).click()
+  await page.getByRole('button', { name: '模型服务商', exact: true }).click()
   await page.getByRole('button', { name: /新增服务商/ }).click()
   const nameInput = page.getByLabel(/名称/).last()
   await expect(nameInput).toBeVisible()
@@ -120,5 +121,5 @@ test('IW-04: ProviderSettings prompts before leaving when AI provider form has u
   const dialog = await dialogPromise
   expect(dialog.message()).not.toBe('')
   await dialog.dismiss()
-  await expect(page.getByRole('heading', { name: '网站管理' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Agent管理' })).toBeVisible()
 })

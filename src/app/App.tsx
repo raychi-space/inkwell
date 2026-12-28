@@ -16,7 +16,6 @@ import {
 } from '../features/articles'
 import { categories, tags, addCategory } from '../features/taxonomy'
 import { SettingsEditor, getSettings, type SiteSettings } from '../features/settings'
-import { ProviderSettings } from '../features/ai/ProviderSettings'
 import { AssistantManagement } from './AssistantManagement'
 import { PersonalSettings } from './PersonalSettings'
 import { ContentManagement } from './ContentManagement'
@@ -36,6 +35,7 @@ import { ReadingSettings } from '../features/reading'
 import { OverviewDashboard } from './OverviewDashboard'
 import { ThemePicker } from '../shared/ui/ThemePicker'
 import { MoreMenu } from '../shared/ui/MoreMenu'
+import { ViewSwap } from '../shared/ui/ViewSwap'
 
 const AgentEditorFixture = lazy(() =>
   import('../features/articles/components/AgentEditorFixture').then((module) => ({
@@ -63,49 +63,6 @@ export default function App() {
         />
       )}
     </SessionBoundary>
-  )
-}
-
-function SettingsWorkspace({
-  initialValue,
-  onLoaded,
-  onSaved,
-  onDirtyChange,
-  onBusyChange,
-}: {
-  initialValue: SiteSettings | null
-  onLoaded: (value: SiteSettings) => void
-  onSaved: (value: SiteSettings) => void
-  onDirtyChange: (dirty: boolean) => void
-  onBusyChange: (busy: boolean) => void
-}) {
-  const [siteDirty, setSiteDirty] = useState(false)
-  const [providerDirty, setProviderDirty] = useState(false)
-  const [siteBusy, setSiteBusy] = useState(false)
-  const [providerBusy, setProviderBusy] = useState(false)
-  useEffect(() => {
-    onDirtyChange(siteDirty || providerDirty)
-  }, [onDirtyChange, providerDirty, siteDirty])
-  useEffect(() => {
-    onBusyChange(siteBusy || providerBusy)
-  }, [onBusyChange, providerBusy, siteBusy])
-  useEffect(() => {
-    return () => {
-      onDirtyChange(false)
-      onBusyChange(false)
-    }
-  }, [onBusyChange, onDirtyChange])
-  return (
-    <SettingsEditor
-      providers={
-        <ProviderSettings onDirtyChange={setProviderDirty} onBusyChange={setProviderBusy} />
-      }
-      initialValue={initialValue}
-      onLoaded={onLoaded}
-      onSaved={onSaved}
-      onDirtyChange={setSiteDirty}
-      onBusyChange={setSiteBusy}
-    />
   )
 }
 
@@ -141,7 +98,7 @@ function Studio({
   const [view, setView] = useState<
     'overview' | 'content' | 'settings' | 'reading' | 'ai' | 'personal' | 'analytics' | 'trash'
   >('overview')
-  const [assistantTab, setAssistantTab] = useState<'writing' | 'reading'>('writing')
+  const [assistantTab, setAssistantTab] = useState<'writing' | 'providers' | 'reading'>('writing')
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
   const [body, setBody] = useState('')
@@ -532,7 +489,7 @@ function Studio({
     setNotice('')
   }
 
-  async function showAssistants(tab: 'writing' | 'reading' = 'writing') {
+  async function showAssistants(tab: 'writing' | 'providers' | 'reading' = 'writing') {
     if (!(await checkSession()) || !canLeave()) return
     setCurrent(null)
     setDirty(false)
@@ -584,363 +541,361 @@ function Studio({
         onPersonal={() => void showPersonal()}
         onSignOut={() => void signOut()}
       />
-      {view === 'overview' ? (
-        <OverviewDashboard
-          busy={busy}
-          notice={notice}
-          onCreate={(type) => void create(type)}
-          onOpen={(id) => void open(id)}
-          onContent={() => void showSection('content')}
-          onAnalytics={() => void showAnalytics()}
-          onReading={() => void showReading()}
-        />
-      ) : view === 'trash' ? (
-        <TrashDashboard
-          busy={busy}
-          notice={notice}
-          onBusy={setBusy}
-          onNotice={setNotice}
-          onRecovered={(article) => {
-            edit(article)
-            setEditorGeneration((value) => value + 1)
-            setNotice('已恢复为草稿，手动发布后才会公开。')
-          }}
-        />
-      ) : view === 'analytics' ? (
-        <AnalyticsDashboard />
-      ) : view === 'personal' ? (
-        <PersonalSettings
-          username={session.username ?? ''}
-          nickname={displayName}
-          initialValue={siteSettings}
-          onSaved={rememberSettings}
-          onNicknameSaved={onNicknameSaved}
-          onRefreshSession={checkSession}
-          onSessionEnd={onSessionEnd}
-          onDirtyChange={setManagementDirty}
-          onBusyChange={setManagementBusy}
-        />
-      ) : view === 'ai' ? (
-        <AssistantManagement
-          initialTab={assistantTab}
-          dirty={managementDirty}
-          pending={managementBusy}
-          onDirtyChange={setManagementDirty}
-          onBusyChange={setManagementBusy}
-        />
-      ) : view === 'reading' ? (
-        <ReadingSettings
-          onOpenReadingModels={() => void showAssistants('reading')}
-          onDirtyChange={setManagementDirty}
-          onBusyChange={setManagementBusy}
-        />
-      ) : view === 'settings' ? (
-        <SettingsWorkspace
-          initialValue={siteSettings}
-          onLoaded={rememberSettings}
-          onSaved={rememberSettings}
-          onDirtyChange={setManagementDirty}
-          onBusyChange={setManagementBusy}
-        />
-      ) : current ? (
-        <main className="workspace studio-page editor-workspace">
-          <header className="studio-head editor-head has-theme-control">
-            <div>
-              <div className="editor-navigation">
-                <Button
-                  variant="unstyled"
-                  className="back-link"
-                  onClick={() => showSection('content')}
-                >
-                  ← 返回内容管理
-                </Button>
-                <p className="eyebrow">
-                  {current.status === 'PUBLISHED' ? '已发布' : '草稿'} · {typeNames[current.type]}
-                </p>
-              </div>
-              <h1 title={title}>{current.type === 'ARTICLE' ? title || '写文章' : '写帖子'}</h1>
-              <ul className="editor-state" aria-label="草稿状态">
-                <li className={dirty ? 'state-unsaved' : 'state-saved'}>
-                  {saving.current ? '正在保存工作稿…' : dirty ? '尚未保存' : '工作稿已保存'}
-                </li>
-                <li>
-                  {current.status !== 'PUBLISHED'
-                    ? '尚未公开'
-                    : current.hasUnpublishedChanges
-                      ? '公开内容有未发布修改'
-                      : '公开内容已是最新'}
-                </li>
-              </ul>
-              {notice && !publication.opened && (
-                <p className="notice editor-notice" role="status">
-                  {notice}
-                </p>
-              )}
-            </div>
-            <div className="actions">
-              <MoreMenu>
-                {current.type === 'ARTICLE' && (
+      <ViewSwap swapKey={view === 'content' && current ? 'editor' : view}>
+        {view === 'overview' ? (
+          <OverviewDashboard
+            busy={busy}
+            notice={notice}
+            onCreate={(type) => void create(type)}
+            onOpen={(id) => void open(id)}
+            onContent={() => void showSection('content')}
+            onAnalytics={() => void showAnalytics()}
+            onReading={() => void showReading()}
+          />
+        ) : view === 'trash' ? (
+          <TrashDashboard
+            busy={busy}
+            notice={notice}
+            onBusy={setBusy}
+            onNotice={setNotice}
+            onRecovered={(article) => {
+              edit(article)
+              setEditorGeneration((value) => value + 1)
+              setNotice('已恢复为草稿，手动发布后才会公开。')
+            }}
+          />
+        ) : view === 'analytics' ? (
+          <AnalyticsDashboard />
+        ) : view === 'personal' ? (
+          <PersonalSettings
+            username={session.username ?? ''}
+            nickname={displayName}
+            initialValue={siteSettings}
+            onSaved={rememberSettings}
+            onNicknameSaved={onNicknameSaved}
+            onRefreshSession={checkSession}
+            onSessionEnd={onSessionEnd}
+            onDirtyChange={setManagementDirty}
+            onBusyChange={setManagementBusy}
+          />
+        ) : view === 'ai' ? (
+          <AssistantManagement
+            initialTab={assistantTab}
+            dirty={managementDirty}
+            pending={managementBusy}
+            onDirtyChange={setManagementDirty}
+            onBusyChange={setManagementBusy}
+          />
+        ) : view === 'reading' ? (
+          <ReadingSettings onDirtyChange={setManagementDirty} onBusyChange={setManagementBusy} />
+        ) : view === 'settings' ? (
+          <SettingsEditor
+            initialValue={siteSettings}
+            onLoaded={rememberSettings}
+            onSaved={rememberSettings}
+            onDirtyChange={setManagementDirty}
+            onBusyChange={setManagementBusy}
+          />
+        ) : current ? (
+          <main className="workspace studio-page editor-workspace">
+            <header className="studio-head editor-head has-theme-control">
+              <div>
+                <div className="editor-navigation">
                   <Button
                     variant="unstyled"
-                    className="menu-item"
-                    role="menuitem"
-                    aria-expanded={assistantOpen}
-                    aria-controls="writing-conversation"
-                    disabled={agentBusy || agentLocked}
-                    onClick={() => setAssistantOpen((v) => !v)}
+                    className="back-link"
+                    onClick={() => showSection('content')}
                   >
-                    {assistantOpen ? '收起助手' : '写作助手'}
+                    ← 返回内容管理
                   </Button>
+                  <p className="eyebrow">
+                    {current.status === 'PUBLISHED' ? '已发布' : '草稿'} · {typeNames[current.type]}
+                  </p>
+                </div>
+                <h1 title={title}>{current.type === 'ARTICLE' ? title || '写文章' : '写帖子'}</h1>
+                <ul className="editor-state" aria-label="草稿状态">
+                  <li className={dirty ? 'state-unsaved' : 'state-saved'}>
+                    {saving.current ? '正在保存工作稿…' : dirty ? '尚未保存' : '工作稿已保存'}
+                  </li>
+                  <li>
+                    {current.status !== 'PUBLISHED'
+                      ? '尚未公开'
+                      : current.hasUnpublishedChanges
+                        ? '公开内容有未发布修改'
+                        : '公开内容已是最新'}
+                  </li>
+                </ul>
+                {notice && !publication.opened && (
+                  <p className="notice editor-notice" role="status">
+                    {notice}
+                  </p>
                 )}
-                <ContentHistory
-                  article={current}
-                  dirty={dirty}
-                  menuItem
-                  disabled={
-                    busy ||
-                    publication.pending ||
-                    taxonomyBusy > 0 ||
-                    pendingUploads > 0 ||
-                    agentLocked ||
-                    agentBusy
-                  }
-                  onRestored={(article) => {
-                    edit(article)
-                    setEditorGeneration((value) => value + 1)
-                  }}
-                  onBusy={setBusy}
-                  onNotice={setNotice}
-                />
-                <ExportContent
-                  id={current.id}
-                  version={current.version}
-                  dirty={dirty}
-                  menuItem
-                  disabled={
-                    busy ||
-                    publication.pending ||
-                    taxonomyBusy > 0 ||
-                    pendingUploads > 0 ||
-                    agentLocked ||
-                    agentBusy
-                  }
-                  onNotice={setNotice}
-                />
-                <MoveToTrash
-                  article={current}
-                  menuItem
-                  disabled={
-                    dirty ||
-                    busy ||
-                    publication.opened ||
-                    publication.pending ||
-                    taxonomyBusy > 0 ||
-                    pendingUploads > 0 ||
-                    agentLocked ||
-                    agentBusy
-                  }
-                  onBusy={setBusy}
-                  onMoved={() => {
-                    setCurrent(null)
-                    setDirty(false)
-                    setView('trash')
-                    setNotice('已移到回收站，访客无法阅读。')
-                  }}
-                />
-              </MoreMenu>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  void (current.type === 'ARTICLE' ? publication.prepare(false) : save())
-                }
-                disabled={
-                  busy ||
-                  (current.type === 'ARTICLE' && assistantsLoading) ||
-                  publication.pending ||
-                  taxonomyBusy > 0 ||
-                  pendingUploads > 0 ||
-                  agentLocked ||
-                  agentBusy
-                }
-              >
-                保存工作稿
-              </Button>
-              <Button
-                ref={previewTrigger}
-                variant="primary"
-                className="primary"
-                onClick={() => void publish()}
-                disabled={
-                  busy ||
-                  (current.type === 'ARTICLE' && assistantsLoading) ||
-                  publication.pending ||
-                  taxonomyBusy > 0 ||
-                  pendingUploads > 0 ||
-                  agentLocked ||
-                  agentBusy
-                }
-              >
-                {current.publishedAt ? '预览发布更新' : '预览发布'}
-              </Button>
-              {current.status === 'PUBLISHED' && (
+              </div>
+              <div className="actions">
+                <MoreMenu>
+                  {current.type === 'ARTICLE' && (
+                    <Button
+                      variant="unstyled"
+                      className="menu-item"
+                      role="menuitem"
+                      aria-expanded={assistantOpen}
+                      aria-controls="writing-conversation"
+                      disabled={agentBusy || agentLocked}
+                      onClick={() => setAssistantOpen((v) => !v)}
+                    >
+                      {assistantOpen ? '收起助手' : '写作助手'}
+                    </Button>
+                  )}
+                  <ContentHistory
+                    article={current}
+                    dirty={dirty}
+                    menuItem
+                    disabled={
+                      busy ||
+                      publication.pending ||
+                      taxonomyBusy > 0 ||
+                      pendingUploads > 0 ||
+                      agentLocked ||
+                      agentBusy
+                    }
+                    onRestored={(article) => {
+                      edit(article)
+                      setEditorGeneration((value) => value + 1)
+                    }}
+                    onBusy={setBusy}
+                    onNotice={setNotice}
+                  />
+                  <ExportContent
+                    id={current.id}
+                    version={current.version}
+                    dirty={dirty}
+                    menuItem
+                    disabled={
+                      busy ||
+                      publication.pending ||
+                      taxonomyBusy > 0 ||
+                      pendingUploads > 0 ||
+                      agentLocked ||
+                      agentBusy
+                    }
+                    onNotice={setNotice}
+                  />
+                  <MoveToTrash
+                    article={current}
+                    menuItem
+                    disabled={
+                      dirty ||
+                      busy ||
+                      publication.opened ||
+                      publication.pending ||
+                      taxonomyBusy > 0 ||
+                      pendingUploads > 0 ||
+                      agentLocked ||
+                      agentBusy
+                    }
+                    onBusy={setBusy}
+                    onMoved={() => {
+                      setCurrent(null)
+                      setDirty(false)
+                      setView('trash')
+                      setNotice('已移到回收站，访客无法阅读。')
+                    }}
+                  />
+                </MoreMenu>
                 <Button
                   variant="secondary"
-                  onClick={() => void unpublish()}
-                  disabled={busy || publication.pending || agentLocked || agentBusy}
-                >
-                  撤回
-                </Button>
-              )}
-            </div>
-            <ThemePicker />
-          </header>
-          {publication.opened && (
-            <PublicationDialog
-              fields={publication.fields}
-              phase={publication.phase}
-              error={publication.error}
-              slugInvalid={publication.slugInvalid}
-              canLoadLatest={publication.canLoadLatest}
-              onRetryConflictRead={publication.retryConflictRead}
-              onReload={publication.reload}
-              pending={publication.pending}
-              addressLocked={!!current.publishedAt}
-              confirmingDiscard={publication.confirmDiscard}
-              onChange={publication.setFields}
-              onClose={publication.requestClose}
-              onDiscard={publication.discard}
-              onKeepEditing={publication.keepEditing}
-              onRetry={() => void publication.prepare(true)}
-              onSubmit={() => void publication.submit()}
-              article={current.type === 'ARTICLE'}
-              taxonomyBusy={taxonomyBusy > 0}
-            >
-              {current.type === 'ARTICLE' && (
-                <EditorTaxonomy
-                  article
-                  category={publication.taxonomy.category}
-                  categoryNames={categoryNames}
-                  tags={publication.taxonomy.tags}
-                  tagNames={tagNames}
-                  tagInput={publication.taxonomy.tagInput}
-                  busy={publication.pending || taxonomyBusy > 0 || agentLocked}
-                  onCategory={publication.setCategory}
-                  onCategoryCommit={publication.commitCategory}
-                  onTagInput={publication.setTagInput}
-                  onTagCommit={publication.commitTag}
-                  onRemoveTag={publication.removeTag}
-                />
-              )}
-            </PublicationDialog>
-          )}
-          <section
-            className={
-              'studio-grid editor-page' +
-              (current.type !== 'ARTICLE'
-                ? ' without-conversation'
-                : !assistantOpen
-                  ? ' conversation-collapsed'
-                  : '')
-            }
-          >
-            <div className="editor-content-column">
-              <div className="dashboard-card editor-main">
-                <div className="card-head editor-label">
-                  <div>
-                    <h2>正文</h2>
-                  </div>
-                  <span>
-                    {current.type === 'ARTICLE'
-                      ? '直接编辑排版后的内容 · 粘贴图片会自动上传'
-                      : 'Markdown 文字内容 · 正文输入 #标签 · 不支持图片'}
-                  </span>
-                </div>
-                <div className="editor-writing-area" ref={previewHost}>
-                  {current.type === 'ARTICLE' ? (
-                    <div className="editor-surface">
-                      <Suspense fallback={<p className="upload-state">正在加载编辑器…</p>}>
-                        <RichEditor
-                          key={`${current.id}:${editorGeneration}`}
-                          article={current}
-                          editorRef={editorRef}
-                          agentRef={agentRef}
-                          readOnly={agentLocked || busy || publication.pending}
-                          onReady={editorReady}
-                          onDirty={markDirty}
-                          onPending={changePending}
-                          onError={setNotice}
-                        />
-                      </Suspense>
-                    </div>
-                  ) : (
-                    <Textarea
-                      className="markdown-editor"
-                      aria-label="正文 Markdown"
-                      rows={18}
-                      value={body}
-                      onChange={(e) => {
-                        setBody(e.target.value)
-                        setDirty(true)
-                      }}
-                      placeholder="从这里开始写…"
-                    />
-                  )}
-                  {pendingUploads > 0 && (
-                    <p className="upload-state" role="status">
-                      正在上传 {pendingUploads} 张图片…
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-            {current.type === 'ARTICLE' && (
-              <div
-                id="writing-conversation"
-                className="conversation-panel"
-                inert={!assistantOpen || busy || publication.pending}
-                aria-hidden={!assistantOpen}
-              >
-                <WritingAssistant
-                  username={displayName}
-                  userAvatar={avatarUrl}
-                  key={current.id}
-                  adapterRef={agentRef}
-                  previewHost={previewHost}
-                  title={title}
-                  available={availableAssistants}
-                  assistantId={
-                    availableAssistants.some((v) => v.id === selectedAssistantId)
-                      ? selectedAssistantId
-                      : ''
+                  onClick={() =>
+                    void (current.type === 'ARTICLE' ? publication.prepare(false) : save())
                   }
-                  onAssistantChange={setSelectedAssistantId}
-                  onLock={setAgentLocked}
-                  onBusy={setAgentBusy}
-                />
+                  disabled={
+                    busy ||
+                    (current.type === 'ARTICLE' && assistantsLoading) ||
+                    publication.pending ||
+                    taxonomyBusy > 0 ||
+                    pendingUploads > 0 ||
+                    agentLocked ||
+                    agentBusy
+                  }
+                >
+                  保存工作稿
+                </Button>
+                <Button
+                  ref={previewTrigger}
+                  variant="primary"
+                  className="primary"
+                  onClick={() => void publish()}
+                  disabled={
+                    busy ||
+                    (current.type === 'ARTICLE' && assistantsLoading) ||
+                    publication.pending ||
+                    taxonomyBusy > 0 ||
+                    pendingUploads > 0 ||
+                    agentLocked ||
+                    agentBusy
+                  }
+                >
+                  {current.publishedAt ? '预览发布更新' : '预览发布'}
+                </Button>
+                {current.status === 'PUBLISHED' && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => void unpublish()}
+                    disabled={busy || publication.pending || agentLocked || agentBusy}
+                  >
+                    撤回
+                  </Button>
+                )}
               </div>
+              <ThemePicker />
+            </header>
+            {publication.opened && (
+              <PublicationDialog
+                fields={publication.fields}
+                phase={publication.phase}
+                error={publication.error}
+                slugInvalid={publication.slugInvalid}
+                canLoadLatest={publication.canLoadLatest}
+                onRetryConflictRead={publication.retryConflictRead}
+                onReload={publication.reload}
+                pending={publication.pending}
+                addressLocked={!!current.publishedAt}
+                confirmingDiscard={publication.confirmDiscard}
+                onChange={publication.setFields}
+                onClose={publication.requestClose}
+                onDiscard={publication.discard}
+                onKeepEditing={publication.keepEditing}
+                onRetry={() => void publication.prepare(true)}
+                onSubmit={() => void publication.submit()}
+                article={current.type === 'ARTICLE'}
+                taxonomyBusy={taxonomyBusy > 0}
+              >
+                {current.type === 'ARTICLE' && (
+                  <EditorTaxonomy
+                    article
+                    category={publication.taxonomy.category}
+                    categoryNames={categoryNames}
+                    tags={publication.taxonomy.tags}
+                    tagNames={tagNames}
+                    tagInput={publication.taxonomy.tagInput}
+                    busy={publication.pending || taxonomyBusy > 0 || agentLocked}
+                    onCategory={publication.setCategory}
+                    onCategoryCommit={publication.commitCategory}
+                    onTagInput={publication.setTagInput}
+                    onTagCommit={publication.commitTag}
+                    onRemoveTag={publication.removeTag}
+                  />
+                )}
+              </PublicationDialog>
             )}
-          </section>
-        </main>
-      ) : (
-        <ContentManagement
-          onTrash={() => void showSection('trash')}
-          onChanged={() => void refreshTaxonomy()}
-          onDirtyChange={setManagementDirty}
-          onBusyChange={setManagementBusy}
-          dirty={managementDirty}
-          pending={managementBusy}
-          categories={categoryNames}
-          tags={tagNames}
-          busy={busy}
-          notice={notice}
-          onCreate={(type) => void create(type)}
-          onOpen={(id) => void open(id, true)}
-          returnTo={listOrigin}
-          onReturnFocus={() => {
-            setListOrigin(null)
-          }}
-        />
-      )}
+            <section
+              className={
+                'studio-grid editor-page' +
+                (current.type !== 'ARTICLE'
+                  ? ' without-conversation'
+                  : !assistantOpen
+                    ? ' conversation-collapsed'
+                    : '')
+              }
+            >
+              <div className="editor-content-column">
+                <div className="dashboard-card editor-main">
+                  <div className="card-head editor-label">
+                    <div>
+                      <h2>正文</h2>
+                    </div>
+                    <span>
+                      {current.type === 'ARTICLE'
+                        ? '直接编辑排版后的内容 · 粘贴图片会自动上传'
+                        : 'Markdown 文字内容 · 正文输入 #标签 · 不支持图片'}
+                    </span>
+                  </div>
+                  <div className="editor-writing-area" ref={previewHost}>
+                    {current.type === 'ARTICLE' ? (
+                      <div className="editor-surface">
+                        <Suspense fallback={<p className="upload-state">正在加载编辑器…</p>}>
+                          <RichEditor
+                            key={`${current.id}:${editorGeneration}`}
+                            article={current}
+                            editorRef={editorRef}
+                            agentRef={agentRef}
+                            readOnly={agentLocked || busy || publication.pending}
+                            onReady={editorReady}
+                            onDirty={markDirty}
+                            onPending={changePending}
+                            onError={setNotice}
+                          />
+                        </Suspense>
+                      </div>
+                    ) : (
+                      <Textarea
+                        className="markdown-editor"
+                        aria-label="正文 Markdown"
+                        rows={18}
+                        value={body}
+                        onChange={(e) => {
+                          setBody(e.target.value)
+                          setDirty(true)
+                        }}
+                        placeholder="从这里开始写…"
+                      />
+                    )}
+                    {pendingUploads > 0 && (
+                      <p className="upload-state" role="status">
+                        正在上传 {pendingUploads} 张图片…
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {current.type === 'ARTICLE' && (
+                <div
+                  id="writing-conversation"
+                  className="conversation-panel"
+                  inert={!assistantOpen || busy || publication.pending}
+                  aria-hidden={!assistantOpen}
+                >
+                  <WritingAssistant
+                    username={displayName}
+                    userAvatar={avatarUrl}
+                    key={current.id}
+                    adapterRef={agentRef}
+                    previewHost={previewHost}
+                    title={title}
+                    available={availableAssistants}
+                    assistantId={
+                      availableAssistants.some((v) => v.id === selectedAssistantId)
+                        ? selectedAssistantId
+                        : ''
+                    }
+                    onAssistantChange={setSelectedAssistantId}
+                    onLock={setAgentLocked}
+                    onBusy={setAgentBusy}
+                  />
+                </div>
+              )}
+            </section>
+          </main>
+        ) : (
+          <ContentManagement
+            onTrash={() => void showSection('trash')}
+            onChanged={() => void refreshTaxonomy()}
+            onDirtyChange={setManagementDirty}
+            onBusyChange={setManagementBusy}
+            dirty={managementDirty}
+            pending={managementBusy}
+            categories={categoryNames}
+            tags={tagNames}
+            busy={busy}
+            notice={notice}
+            onCreate={(type) => void create(type)}
+            onOpen={(id) => void open(id, true)}
+            returnTo={listOrigin}
+            onReturnFocus={() => {
+              setListOrigin(null)
+            }}
+          />
+        )}
+      </ViewSwap>
     </div>
   )
 }

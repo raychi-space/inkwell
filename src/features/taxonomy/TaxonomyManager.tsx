@@ -16,6 +16,7 @@ import {
   type TaxonomyReference,
 } from './api'
 import { PageHeader } from '../../shared/ui/PageHeader'
+import { ViewSwap } from '../../shared/ui/ViewSwap'
 import { errorMessage } from '../../shared/lib/errors'
 
 type Props = {
@@ -126,185 +127,191 @@ export function TaxonomyManager(p: Props) {
     <main className="workspace studio-page management-page">
       <PageHeader title="内容管理" />
       {p.navigation}
-      <div className="management-scroll taxonomy-management">
-        <Card>
-          <h2>{label}管理</h2>
-          <form
-            className="taxonomy-create"
-            onSubmit={(e) => {
-              e.preventDefault()
-              void mutate(() => (p.kind === 'categories' ? addCategory(name) : addTag(name)))
-            }}
-          >
+      <ViewSwap swapKey={p.kind} className="studio-view-swap-fill">
+        <div className="management-scroll taxonomy-management">
+          <Card>
+            <h2>{label}管理</h2>
+            <form
+              className="taxonomy-create"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void mutate(() => (p.kind === 'categories' ? addCategory(name) : addTag(name)))
+              }}
+            >
+              <label>
+                新增{label}
+                <Input
+                  required
+                  maxLength={p.kind === 'categories' ? 80 : 40}
+                  disabled={busy || editing !== null}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <Button
+                variant="primary"
+                type="submit"
+                className="primary"
+                disabled={busy || editing !== null || !name.trim()}
+              >
+                新增
+              </Button>
+            </form>
             <label>
-              新增{label}
+              搜索{label}
               <Input
-                required
-                maxLength={p.kind === 'categories' ? 80 : 40}
-                disabled={busy || editing !== null}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                ref={searchField}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
               />
             </label>
-            <Button
-              variant="primary"
-              type="submit"
-              className="primary"
-              disabled={busy || editing !== null || !name.trim()}
-            >
-              新增
-            </Button>
-          </form>
-          <label>
-            搜索{label}
-            <Input
-              ref={searchField}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          {notice && <Feedback>{notice}</Feedback>}
-          {writeError && <Feedback tone="error">{writeError}</Feedback>}
-          {listError && (
-            <Feedback tone="error" busy={busy || loading} onRetry={() => setRevision((v) => v + 1)}>
-              {listError}
-              {items.length > 0 && ' 正在显示上次读取的列表。'}
-            </Feedback>
-          )}
-          {loading && <p role="status">正在加载…</p>}
-          <div className="reading-table-wrap">
-            <table className="reading-table">
-              <thead>
-                <tr>
-                  <th>名称</th>
-                  <th>工作稿</th>
-                  <th>发布版本</th>
-                  <th>回收站</th>
-                  <th>历史版本</th>
-                  <th>操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((v) => (
-                  <tr key={v.name}>
-                    <td>
-                      {editing === v.name ? (
-                        <Input
-                          autoFocus
-                          aria-label="新名称"
-                          maxLength={p.kind === 'categories' ? 80 : 40}
-                          value={nextName}
-                          disabled={busy}
-                          onChange={(e) => setNextName(e.target.value)}
-                        />
-                      ) : (
-                        v.name
-                      )}
-                    </td>
-                    <td>{v.draftCount}</td>
-                    <td>{v.publicCount}</td>
-                    <td>{v.trashCount}</td>
-                    <td>{v.historyCount}</td>
-                    <td>
-                      <div className="actions">
-                        <Button
-                          variant="secondary"
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void showReferences(v.name)}
-                        >
-                          查看引用（{v.referenceCount}）
-                        </Button>
-                        {editing === v.name ? (
-                          <>
-                            <Button
-                              variant="secondary"
-                              disabled={busy || !nextName.trim() || nextName === v.name}
-                              onClick={() =>
-                                void mutate(() => renameTaxonomy(p.kind, v.name, nextName))
-                              }
-                            >
-                              保存名称
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              disabled={busy}
-                              onClick={() => {
-                                setEditing(null)
-                                setNextName('')
-                              }}
-                            >
-                              取消
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              variant="secondary"
-                              disabled={busy || dirty || v.protectedName || v.referenceCount > 0}
-                              onClick={() => {
-                                setEditing(v.name)
-                                setNextName(v.name)
-                              }}
-                            >
-                              重命名
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              disabled={busy || dirty || v.protectedName || v.referenceCount > 0}
-                              onClick={() => setDeleteName(v.name)}
-                            >
-                              删除
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!listError && !loading && !rows.length && <p>没有符合条件的{label}。</p>}
-          <p className="settings-help">
-            仅未被引用的项可更名或删除，“未分类”保留。各列按内容去重，同一篇内容可出现在多列。
-          </p>
-        </Card>
-        {referenceName && (
-          <Card aria-label="关联内容">
-            <h2>“{referenceName}”的关联内容</h2>
-            {referenceError ? (
-              <Feedback tone="error" onRetry={() => void showReferences(referenceName)}>
-                {referenceError}
+            {notice && <Feedback>{notice}</Feedback>}
+            {writeError && <Feedback tone="error">{writeError}</Feedback>}
+            {listError && (
+              <Feedback
+                tone="error"
+                busy={busy || loading}
+                onRetry={() => setRevision((v) => v + 1)}
+              >
+                {listError}
+                {items.length > 0 && ' 正在显示上次读取的列表。'}
               </Feedback>
-            ) : references === null ? (
-              <p>正在查询…</p>
-            ) : references.length ? (
-              <ul className="taxonomy-references">
-                {references.map((v) => (
-                  <li key={v.id}>
-                    <Button
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() => (v.status === 'TRASHED' ? p.onTrash() : p.onOpen(v.id))}
-                    >
-                      {v.title || '未命名内容'} ·{' '}
-                      {v.status === 'TRASHED'
-                        ? '回收站'
-                        : v.status === 'PUBLISHED'
-                          ? '已发布'
-                          : '草稿'}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>暂无引用。</p>
             )}
+            {loading && <p role="status">正在加载…</p>}
+            <div className="reading-table-wrap">
+              <table className="reading-table">
+                <thead>
+                  <tr>
+                    <th>名称</th>
+                    <th>工作稿</th>
+                    <th>发布版本</th>
+                    <th>回收站</th>
+                    <th>历史版本</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((v) => (
+                    <tr key={v.name}>
+                      <td>
+                        {editing === v.name ? (
+                          <Input
+                            autoFocus
+                            aria-label="新名称"
+                            maxLength={p.kind === 'categories' ? 80 : 40}
+                            value={nextName}
+                            disabled={busy}
+                            onChange={(e) => setNextName(e.target.value)}
+                          />
+                        ) : (
+                          v.name
+                        )}
+                      </td>
+                      <td>{v.draftCount}</td>
+                      <td>{v.publicCount}</td>
+                      <td>{v.trashCount}</td>
+                      <td>{v.historyCount}</td>
+                      <td>
+                        <div className="actions">
+                          <Button
+                            variant="secondary"
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void showReferences(v.name)}
+                          >
+                            查看引用（{v.referenceCount}）
+                          </Button>
+                          {editing === v.name ? (
+                            <>
+                              <Button
+                                variant="secondary"
+                                disabled={busy || !nextName.trim() || nextName === v.name}
+                                onClick={() =>
+                                  void mutate(() => renameTaxonomy(p.kind, v.name, nextName))
+                                }
+                              >
+                                保存名称
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={() => {
+                                  setEditing(null)
+                                  setNextName('')
+                                }}
+                              >
+                                取消
+                              </Button>
+                            </>
+                          ) : (
+                            <>
+                              <Button
+                                variant="secondary"
+                                disabled={busy || dirty || v.protectedName || v.referenceCount > 0}
+                                onClick={() => {
+                                  setEditing(v.name)
+                                  setNextName(v.name)
+                                }}
+                              >
+                                重命名
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                disabled={busy || dirty || v.protectedName || v.referenceCount > 0}
+                                onClick={() => setDeleteName(v.name)}
+                              >
+                                删除
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!listError && !loading && !rows.length && <p>没有符合条件的{label}。</p>}
+            <p className="settings-help">
+              仅未被引用的项可更名或删除，“未分类”保留。各列按内容去重，同一篇内容可出现在多列。
+            </p>
           </Card>
-        )}
-      </div>
+          {referenceName && (
+            <Card aria-label="关联内容">
+              <h2>“{referenceName}”的关联内容</h2>
+              {referenceError ? (
+                <Feedback tone="error" onRetry={() => void showReferences(referenceName)}>
+                  {referenceError}
+                </Feedback>
+              ) : references === null ? (
+                <p>正在查询…</p>
+              ) : references.length ? (
+                <ul className="taxonomy-references">
+                  {references.map((v) => (
+                    <li key={v.id}>
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() => (v.status === 'TRASHED' ? p.onTrash() : p.onOpen(v.id))}
+                      >
+                        {v.title || '未命名内容'} ·{' '}
+                        {v.status === 'TRASHED'
+                          ? '回收站'
+                          : v.status === 'PUBLISHED'
+                            ? '已发布'
+                            : '草稿'}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>暂无引用。</p>
+              )}
+            </Card>
+          )}
+        </div>
+      </ViewSwap>
       {deleteName && (
         <ConfirmDialog
           title={`删除${label}`}

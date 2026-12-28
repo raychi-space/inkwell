@@ -1,0 +1,157 @@
+.personal-settings-list {
+  width: 100%;
+  max-width: 960px;
+  border-top: 1px solid var(--studio-border);
+}
+
+.personal-setting-row {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 12px 40px;
+  align-items: start;
+  padding: 24px 0;
+  margin: 0;
+  border-bottom: 1px solid var(--studio-border);
+  overflow: visible;
+}
+
+.personal-setting-meta {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.personal-setting-meta h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--studio-text);
+}
+
+.personal-setting-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--studio-muted);
+}
+
+.personal-setting-content {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.personal-setting-value-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 38px;
+  flex-wrap: wrap;
+}
+
+.personal-setting-value {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--studio-text);
+  overflow-wrap: anywhere;
+}
+
+.personal-setting-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 14px;
+}
+
+.personal-setting-masked {
+  color: var(--studio-muted);
+  letter-spacing: 0.14em;
+  font-size: 14px;
+  user-select: none;
+}
+
+.personal-avatar-thumb {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--studio-surface);
+  border: 1px solid var(--studio-border);
+  color: var(--studio-muted);
+  flex-shrink: 0;
+}
+
+.personal-avatar-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.personal-setting-editor {
+  display: grid;
+  gap: 16px;
+  max-width: 440px;
+  width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+
+.personal-setting-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.personal-setting-label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--studio-muted);
+  min-width: 0;
+}
+
+.personal-setting-editor input {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.personal-setting-help {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--studio-muted);
+}
+
+.personal-setting-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.personal-setting-content .notice {
+  margin: 0;
+  max-width: 440px;
+}
+
+@media (max-width: 760px) {
+  .personal-setting-row {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 20px 0;
+  }
+
+  .personal-setting-editor,
+  .personal-setting-content .notice {
+    max-width: 100%;
+  }
+}

@@ -214,8 +214,7 @@
   .content-management-list .list-results-heading {
     font-size: 19px;
   }
-  .content-management-list
-    :is(summary, .select-trigger, .create-actions button, .management-tabs button) {
+  .content-management-list :is(summary, .select-trigger, .create-actions button, .studio-tab) {
     min-height: 44px;
   }
   .content-management-list .recent-card .content-filters {
