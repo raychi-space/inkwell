@@ -94,7 +94,7 @@ test('unconfigured analytics cannot be enabled by the control', async ({ page })
 })
 
 
-test('charts and world map show deduplicated IPs and respond to IP filtering on desktop', async ({ page }) => {
+test('charts and world map show deduplicated IPs and respond to IP filtering on desktop', async ({ page }, testInfo) => {
   await fixture(page)
   for (const name of ['总浏览量', '总访客数', '今日浏览量', '今日访客数']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: /每日访问量/ })).toBeVisible()
@@ -120,7 +120,7 @@ test('charts and world map show deduplicated IPs and respond to IP filtering on 
   const power = await page.getByRole('switch', {name:'访问统计功能'}).boundingBox()
   expect(power!.x).toBeGreaterThan(heading!.x + heading!.width)
   await page.locator('main').evaluate(element => { let current: HTMLElement | null = element; while (current) { current.scrollTop = 0; current = current.parentElement } })
-  await page.screenshot({ path: '../.local/analytics-v2/dashboard-desktop.png', fullPage: true })
+  await page.screenshot({ path: testInfo.outputPath('dashboard-desktop.png'), fullPage: true })
 })
 
 test('statistics scrolls its content while retaining the common desktop page header and sidebar', async ({ page }) => {
@@ -182,7 +182,7 @@ test('statistics retains loaded values on a failed query and recovers on retry',
   await expect(page.getByRole('button', { name: /南京市，1 个独立 IP/ })).toBeVisible()
 })
 
-test('daily values appear by hover and keyboard without the old expanded table', async ({ page }) => {
+test('daily values appear by hover and keyboard without the old expanded table', async ({ page }, testInfo) => {
   await fixture(page)
   const chart = page.getByRole('img', { name: /每日访问量/ })
   const tooltip = page.getByRole('tooltip')
@@ -192,7 +192,7 @@ test('daily values appear by hover and keyboard without the old expanded table',
   await expect(tooltip).toContainText(await page.getByLabel('开始日期', { exact: true }).inputValue())
   await chart.locator('circle').last().hover()
   await expect(tooltip).toContainText('12 PV')
-  await page.locator('.analytics-charts').screenshot({ path: '../.local/analytics-sources-20261108/chart-tooltip.png' })
+  await page.locator('.analytics-charts').screenshot({ path: testInfo.outputPath('chart-tooltip.png') })
   await page.getByRole('heading', { name: '每日访问量', exact: true }).hover()
   await expect(tooltip).toHaveCount(0)
   await chart.focus()
@@ -207,7 +207,7 @@ test('daily values appear by hover and keyboard without the old expanded table',
   await expect(tooltip).toHaveCount(0)
 })
 
-test('phone taps show first and last daily values inside the chart bounds', async ({ browser }) => {
+test('phone taps show first and last daily values inside the chart bounds', async ({ browser }, testInfo) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: true })
   try {
     const page = await context.newPage()
@@ -223,7 +223,7 @@ test('phone taps show first and last daily values inside the chart bounds', asyn
       expect(box.x).toBeGreaterThanOrEqual(plot.x - 1)
       expect(box.x + box.width).toBeLessThanOrEqual(plot.x + plot.width + 1)
     }
-    await page.locator('.analytics-line-card').screenshot({ path: '../.local/analytics-sources-20261108/chart-tooltip-mobile.png' })
+    await page.locator('.analytics-line-card').screenshot({ path: testInfo.outputPath('chart-tooltip-mobile.png') })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   } finally { await context.close() }
 })
