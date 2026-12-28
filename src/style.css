@@ -323,7 +323,7 @@ a {
   min-height: 44px;
 }
 .dashboard-head h1 {
-  font-size: 28px;
+  font-size: 32px;
   line-height: 1.25;
   letter-spacing: -0.025em;
   margin: 0;
@@ -331,7 +331,7 @@ a {
 }
 .dashboard-head h1 + p {
   color: var(--studio-muted);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.6;
   margin: 6px 0 0;
 }
@@ -2437,7 +2437,7 @@ a {
     z-index: 35;
   }
   .management-page .dashboard-head h1 {
-    font-size: 26px;
+    font-size: 28px;
   }
   .management-page .settings-page {
     padding: 16px;
@@ -2639,7 +2639,7 @@ a {
     margin-bottom: 16px;
   }
   .studio-page .dashboard-head h1 {
-    font-size: 26px;
+    font-size: 28px;
   }
   .settings-placeholder-fields {
     grid-template-columns: 1fr;
