@@ -64,7 +64,7 @@ export function HeroPreviewSlice({
   avatarUrl?: string | null
 }) {
   const brand = siteName.trim() || 'Raychi'
-  const headline = focus.trim() || 'Build with AI Agents'
+  const headline = focus.trim() || brand
   const bio = intro.trim() || '一个正在生长的个人空间'
   return (
     <div className="preview-hero-slice">
@@ -75,21 +75,40 @@ export function HeroPreviewSlice({
           <span>文章</span>
           <span>精选</span>
           <span>归档</span>
+          <span>搜索</span>
         </span>
       </div>
-      <div className="preview-mini-hero">
-        <div className="preview-mini-hero-copy">
+      <div className="preview-mini-home-grid">
+        <div className="preview-mini-profile">
+          {avatarUrl ? (
+            <img className="preview-mini-avatar" src={avatarUrl} alt="" />
+          ) : (
+            <div className="preview-mini-avatar preview-mini-avatar-fallback" aria-hidden="true">
+              {brand.slice(0, 1).toUpperCase()}
+            </div>
+          )}
           <span className="preview-mini-kicker">Mia San Mia</span>
           <strong className="preview-mini-headline">{headline}</strong>
           <p className="preview-mini-bio">{bio}</p>
         </div>
-        {avatarUrl ? (
-          <img className="preview-mini-avatar" src={avatarUrl} alt="" />
-        ) : (
-          <div className="preview-mini-avatar preview-mini-avatar-fallback" aria-hidden="true">
-            {brand.slice(0, 1).toUpperCase()}
+        <div className="preview-mini-recent" aria-hidden="true">
+          <div className="preview-mini-recent-head">
+            <span>最近的文章</span>
+            <span>全部文章</span>
           </div>
-        )}
+          <div className="preview-mini-skeleton">
+            <span className="preview-skel-title" />
+            <span className="preview-skel-line" />
+          </div>
+          <div className="preview-mini-skeleton">
+            <span className="preview-skel-title short" />
+            <span className="preview-skel-line" />
+          </div>
+          <div className="preview-mini-skeleton">
+            <span className="preview-skel-title" />
+            <span className="preview-skel-line short" />
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -110,7 +129,7 @@ export function ProjectsPreviewSlice({
         {projectIntro.trim() && <p>{projectIntro.trim()}</p>}
       </div>
       {projects.length === 0 ? (
-        <p className="preview-empty-hint">未添加项目时，首页不展示项目卡片。</p>
+        <p className="preview-empty-hint">未添加项目时，首页不展示「最近在做」区块。</p>
       ) : (
         <div className="preview-project-grid">
           {projects.slice(0, 3).map((project, index) => (
@@ -137,13 +156,13 @@ export function SocialPreviewSlice({ accounts }: { accounts: SocialAccount[] }) 
   return (
     <div className="preview-social-slice">
       <div className="preview-section-head">
-        <span className="preview-mini-eyebrow">Social Links</span>
-        <strong>首页与页脚图标行</strong>
+        <span className="preview-mini-eyebrow">Home & Footer</span>
+        <strong>首页个人区与页脚图标行</strong>
       </div>
       {enabled.length === 0 ? (
-        <p className="preview-empty-hint">勾选任意平台后，对应图标会实时显示在这里。</p>
+        <p className="preview-empty-hint">勾选任意平台后，对应图标会实时出现在首页左栏与页脚。</p>
       ) : (
-        <div className="preview-social-icons">
+        <div className="preview-social-bar">
           {enabled.map((platform) => {
             const account = accounts.find((item) => item.platform === platform.id)
             const hasHref = Boolean(account?.href.trim())
@@ -151,7 +170,7 @@ export function SocialPreviewSlice({ accounts }: { accounts: SocialAccount[] }) 
               <span
                 key={platform.id}
                 className={
-                  hasHref ? 'preview-social-chip' : 'preview-social-chip preview-social-chip-warn'
+                  hasHref ? 'preview-social-icon' : 'preview-social-icon preview-social-icon-warn'
                 }
                 title={
                   hasHref ? `${platform.name}: ${account?.href}` : `${platform.name}（待填链接）`
@@ -160,7 +179,6 @@ export function SocialPreviewSlice({ accounts }: { accounts: SocialAccount[] }) 
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d={platform.path} />
                 </svg>
-                <span>{platform.name}</span>
               </span>
             )
           })}
@@ -187,23 +205,34 @@ export function FooterPreviewSlice({
   const enabledSocial = socialPlatforms.filter((platform) =>
     socialAccounts.some((account) => account.platform === platform.id && account.enabled),
   )
-  const allLinks = [...validContacts, ...validAccounts]
+  const homeLinks = [...validAccounts, ...validContacts]
+  const footerLinks = [...validContacts, ...validAccounts]
   return (
     <div className="preview-footer-slice">
-      <div className="preview-mini-footer">
-        <span className="preview-footer-brand">
-          © {new Date().getFullYear()} {brand}
-        </span>
-        <div className="preview-footer-right">
-          {allLinks.length > 0 ? (
-            allLinks.map((link, index) => (
-              <span className="preview-footer-link" key={`${link.label}-${index}`}>
+      <div className="preview-links-where">
+        <span className="preview-mini-eyebrow">首页左栏文字链接</span>
+        <div className="preview-home-socials">
+          {homeLinks.length > 0 ? (
+            homeLinks.map((link, index) => (
+              <span className="preview-home-social-link" key={`h-${link.label}-${index}`}>
                 {link.label.trim() || link.href.trim()}
               </span>
             ))
           ) : (
-            <span className="preview-empty-inline">暂无文字外链</span>
+            <span className="preview-empty-inline">暂无文字链接</span>
           )}
+        </div>
+      </div>
+      <div className="preview-mini-footer">
+        <span className="preview-footer-brand">
+          {brand} © {new Date().getFullYear()}
+        </span>
+        <div className="preview-footer-right">
+          {footerLinks.map((link, index) => (
+            <span className="preview-footer-link" key={`f-${link.label}-${index}`}>
+              {link.label.trim() || link.href.trim()}
+            </span>
+          ))}
           {enabledSocial.length > 0 && (
             <span className="preview-footer-icons" aria-hidden="true">
               {enabledSocial.map((platform) => (
@@ -213,6 +242,7 @@ export function FooterPreviewSlice({
               ))}
             </span>
           )}
+          <span className="preview-footer-rss">RSS 订阅</span>
         </div>
       </div>
     </div>
